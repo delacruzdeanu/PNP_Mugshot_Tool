@@ -50,6 +50,8 @@
     <Compile Include="ImageUtilsTests.cs" />
     <Compile Include="FileNameSanitizerTests.cs" />
     <Compile Include="StorageServiceTests.cs" />
+    <Compile Include="FingerprintSessionTests.cs" />
+    <Compile Include="PersonalInfoStorageTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

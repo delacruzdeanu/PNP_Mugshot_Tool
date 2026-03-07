@@ -14,6 +14,8 @@ namespace PNP_Mugshot
         private ICameraService _cameraService;
         private readonly StorageService _storageService = new StorageService();
         private readonly CaptureSession _session = new CaptureSession();
+        private IFingerprintService _fingerprintService;
+        private PersonalInfoPanel _personalInfoPanel;
 
         private ShotType _currentShotType = ShotType.Front;
         private string _storagePath;
@@ -22,8 +24,6 @@ namespace PNP_Mugshot
         private Dictionary<ShotType, PictureBox> _placeholderMap;
         private Bitmap _lastCapturedFrame;
 
-        private static readonly Color TabDefault = Color.FromArgb(20, 30, 80);
-        private static readonly Color TabActive = Color.FromArgb(50, 70, 140);
         private Button[] _tabButtons;
 
         public SAMS()
@@ -35,7 +35,7 @@ namespace PNP_Mugshot
         private void SAMS_Load(object sender, EventArgs e)
         {
             _storagePath = Constants.DefaultStoragePath;
-            lblStoragePath.Text = "Save to: " + _storagePath;
+            lblStoragePath.Text = Constants.UI.StoragePathLabelPrefix + _storagePath;
 
             _placeholderMap = new Dictionary<ShotType, PictureBox>
             {
@@ -50,9 +50,55 @@ namespace PNP_Mugshot
             _tabButtons = new[] { btnTabDashboard, btnTabPersonalInfo, btnTabArrestDetails, btnTabSupportCenter };
             SetActiveTab(btnTabDashboard, panelCenter, panelRight);
 
+            InitializePersonalInfoPanel();
             InitializeCameraService();
             SetCurrentShotType(ShotType.Front);
             HighlightActiveBox();
+        }
+
+        private void InitializePersonalInfoPanel()
+        {
+            _fingerprintService = CreateFingerprintService();
+            string personalInfoPath = Constants.DefaultPersonalInfoPath;
+
+            _personalInfoPanel = new PersonalInfoPanel(
+                _fingerprintService, _storageService, personalInfoPath)
+            {
+                Dock = DockStyle.Fill
+            };
+
+            panelPersonalInfo.Controls.Add(_personalInfoPanel);
+        }
+
+        private IFingerprintService CreateFingerprintService()
+        {
+            try
+            {
+                var service = new WinBioFingerprintService();
+                var devices = service.ListDevices();
+
+                if (devices != null && devices.Count > 0)
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[SAMS] WinBio fingerprint service ready ({devices.Count} device(s))");
+                else
+                    System.Diagnostics.Debug.WriteLine(
+                        "[SAMS] WinBio initialized but no fingerprint readers detected yet");
+
+                return service;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[SAMS] WinBio fingerprint service initialization failed: {ex.Message}");
+                MessageBox.Show(
+                    "Failed to initialize the fingerprint scanner service.\n\n" +
+                    "Ensure your fingerprint reader is connected.\n\n" +
+                    "Error: " + ex.Message,
+                    "Fingerprint Scanner Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return null;
+            }
         }
 
         private void InitializeCameraService()
@@ -71,13 +117,13 @@ namespace PNP_Mugshot
                 if (cmbCameraSelector.Items.Count > 0)
                     cmbCameraSelector.SelectedIndex = 0;
                 else
-                    MessageBox.Show("No webcam found. Please connect a camera and restart.",
-                        "No Camera", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(Constants.UI.Messages.NoCamera,
+                        Constants.UI.Messages.NoCameraTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error initializing camera: " + ex.Message,
-                    "Camera Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Constants.UI.Messages.CameraErrorTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -109,7 +155,7 @@ namespace PNP_Mugshot
             catch (Exception ex)
             {
                 MessageBox.Show("Failed to start camera: " + ex.Message,
-                    "Camera Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Constants.UI.Messages.CameraErrorTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -119,8 +165,8 @@ namespace PNP_Mugshot
         {
             if (pbLiveFeed.Image == null)
             {
-                MessageBox.Show("No camera feed available. Please select a camera.",
-                    "No Feed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Constants.UI.Messages.NoFeed,
+                    Constants.UI.Messages.NoFeedTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -258,15 +304,15 @@ namespace PNP_Mugshot
                 _storageService.EnsureBaseDirectoryExists(_storagePath);
                 string savedFolder = _storageService.SaveSuspect(_session, name, _storagePath);
 
-                MessageBox.Show("Mugshots saved successfully to:\n" + savedFolder,
-                    "Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(string.Format(Constants.UI.Messages.SavedSuccess, savedFolder),
+                    Constants.UI.Messages.SavedTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 ClearSession();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Failed to save mugshots: " + ex.Message,
-                    "Save Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Constants.UI.Messages.SaveErrorTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -301,7 +347,7 @@ namespace PNP_Mugshot
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
                     _storagePath = dialog.SelectedPath;
-                    lblStoragePath.Text = "Save to: " + _storagePath;
+                    lblStoragePath.Text = Constants.UI.StoragePathLabelPrefix + _storagePath;
                 }
             }
         }
@@ -380,7 +426,7 @@ namespace PNP_Mugshot
                 panel.Visible = true;
 
             foreach (var btn in _tabButtons)
-                btn.BackColor = (btn == activeBtn) ? TabActive : TabDefault;
+                btn.BackColor = (btn == activeBtn) ? Constants.UI.TabActive : Constants.UI.TabDefault;
         }
 
         // ===================== Form Lifecycle =====================
@@ -389,6 +435,7 @@ namespace PNP_Mugshot
         {
             _cameraService?.Stop();
             _cameraService?.Dispose();
+            _fingerprintService?.Dispose();
             _session.ClearAll();
         }
 
@@ -403,7 +450,7 @@ namespace PNP_Mugshot
                 catch (Exception ex)
                 {
                     MessageBox.Show("Failed to restart camera: " + ex.Message,
-                        "Camera Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        Constants.UI.Messages.CameraErrorTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }

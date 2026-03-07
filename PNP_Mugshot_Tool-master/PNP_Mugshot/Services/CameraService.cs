@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Threading;
 using AForge.Video;
 using AForge.Video.DirectShow;
+using PNP_Mugshot.Config;
 
 namespace PNP_Mugshot.Services
 {
@@ -45,8 +46,6 @@ namespace PNP_Mugshot.Services
             _device.Start();
         }
 
-        private const int StopTimeoutMs = 2000;
-
         public void Stop()
         {
             if (_device == null)
@@ -66,7 +65,7 @@ namespace PNP_Mugshot.Services
                 waitThread.IsBackground = true;
                 waitThread.Start();
 
-                if (!waitThread.Join(StopTimeoutMs))
+                if (!waitThread.Join(AppConfig.CameraStopTimeoutMs))
                 {
                     // Timed out; let the background thread die with the process
                 }

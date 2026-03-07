@@ -21,6 +21,11 @@ namespace PNP_Mugshot
             this.panelLeft = new System.Windows.Forms.Panel();
             this.tlpNav = new System.Windows.Forms.TableLayoutPanel();
             this.picLogo = new System.Windows.Forms.PictureBox();
+            this.flpNavButtons = new System.Windows.Forms.FlowLayoutPanel();
+            this.btnTabDashboard = new System.Windows.Forms.Button();
+            this.btnTabPersonalInfo = new System.Windows.Forms.Button();
+            this.btnTabArrestDetails = new System.Windows.Forms.Button();
+            this.btnTabSupportCenter = new System.Windows.Forms.Button();
             this.panelCenter = new System.Windows.Forms.Panel();
             this.pbLiveFeed = new System.Windows.Forms.PictureBox();
             this.tlpCenterButtons = new System.Windows.Forms.FlowLayoutPanel();
@@ -50,13 +55,7 @@ namespace PNP_Mugshot
             this.btnSaveSuspect = new System.Windows.Forms.Button();
             this.btnClear = new System.Windows.Forms.Button();
             this.tlpMain = new System.Windows.Forms.TableLayoutPanel();
-            this.flpNavButtons = new System.Windows.Forms.FlowLayoutPanel();
-            this.btnTabDashboard = new System.Windows.Forms.Button();
-            this.btnTabPersonalInfo = new System.Windows.Forms.Button();
-            this.btnTabArrestDetails = new System.Windows.Forms.Button();
-            this.btnTabSupportCenter = new System.Windows.Forms.Button();
             this.panelPersonalInfo = new System.Windows.Forms.Panel();
-            this.lblComingSoonPI = new System.Windows.Forms.Label();
             this.panelArrestDetails = new System.Windows.Forms.Panel();
             this.lblComingSoonAD = new System.Windows.Forms.Label();
             this.panelSupportCenter = new System.Windows.Forms.Panel();
@@ -64,6 +63,7 @@ namespace PNP_Mugshot
             this.panelLeft.SuspendLayout();
             this.tlpNav.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.picLogo)).BeginInit();
+            this.flpNavButtons.SuspendLayout();
             this.panelCenter.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.pbLiveFeed)).BeginInit();
             this.tlpCenterButtons.SuspendLayout();
@@ -76,8 +76,6 @@ namespace PNP_Mugshot
             this.tlpRightControls.SuspendLayout();
             this.tlpRightButtons.SuspendLayout();
             this.tlpMain.SuspendLayout();
-            this.flpNavButtons.SuspendLayout();
-            this.panelPersonalInfo.SuspendLayout();
             this.panelArrestDetails.SuspendLayout();
             this.panelSupportCenter.SuspendLayout();
             this.SuspendLayout();
@@ -88,9 +86,9 @@ namespace PNP_Mugshot
             this.panelLeft.Controls.Add(this.tlpNav);
             this.panelLeft.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelLeft.Location = new System.Drawing.Point(2, 2);
-            this.panelLeft.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.panelLeft.Margin = new System.Windows.Forms.Padding(2);
             this.panelLeft.Name = "panelLeft";
-            this.panelLeft.Size = new System.Drawing.Size(161, 582);
+            this.panelLeft.Size = new System.Drawing.Size(161, 542);
             this.panelLeft.TabIndex = 0;
             // 
             // tlpNav
@@ -101,20 +99,20 @@ namespace PNP_Mugshot
             this.tlpNav.Controls.Add(this.flpNavButtons, 0, 1);
             this.tlpNav.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpNav.Location = new System.Drawing.Point(0, 0);
-            this.tlpNav.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpNav.Margin = new System.Windows.Forms.Padding(2);
             this.tlpNav.Name = "tlpNav";
             this.tlpNav.RowCount = 2;
             this.tlpNav.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 170F));
             this.tlpNav.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.tlpNav.Size = new System.Drawing.Size(161, 582);
+            this.tlpNav.Size = new System.Drawing.Size(161, 542);
             this.tlpNav.TabIndex = 0;
             // 
             // picLogo
             // 
             this.picLogo.Anchor = System.Windows.Forms.AnchorStyles.None;
             this.picLogo.Image = ((System.Drawing.Image)(resources.GetObject("picLogo.Image")));
-            this.picLogo.Location = new System.Drawing.Point(2, 7);
-            this.picLogo.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.picLogo.Location = new System.Drawing.Point(2, 5);
+            this.picLogo.Margin = new System.Windows.Forms.Padding(2);
             this.picLogo.Name = "picLogo";
             this.picLogo.Size = new System.Drawing.Size(157, 160);
             this.picLogo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
@@ -130,10 +128,11 @@ namespace PNP_Mugshot
             this.flpNavButtons.Controls.Add(this.btnTabSupportCenter);
             this.flpNavButtons.Dock = System.Windows.Forms.DockStyle.Fill;
             this.flpNavButtons.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
+            this.flpNavButtons.Location = new System.Drawing.Point(0, 170);
             this.flpNavButtons.Margin = new System.Windows.Forms.Padding(0);
             this.flpNavButtons.Name = "flpNavButtons";
             this.flpNavButtons.Padding = new System.Windows.Forms.Padding(6, 10, 6, 0);
-            this.flpNavButtons.Size = new System.Drawing.Size(161, 412);
+            this.flpNavButtons.Size = new System.Drawing.Size(161, 372);
             this.flpNavButtons.TabIndex = 1;
             this.flpNavButtons.WrapContents = false;
             // 
@@ -213,89 +212,17 @@ namespace PNP_Mugshot
             this.btnTabSupportCenter.UseVisualStyleBackColor = false;
             this.btnTabSupportCenter.Click += new System.EventHandler(this.btnTab_Click);
             // 
-            // panelPersonalInfo
-            // 
-            this.panelPersonalInfo.BackColor = System.Drawing.Color.WhiteSmoke;
-            this.panelPersonalInfo.Controls.Add(this.lblComingSoonPI);
-            this.panelPersonalInfo.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelPersonalInfo.Location = new System.Drawing.Point(167, 2);
-            this.panelPersonalInfo.Margin = new System.Windows.Forms.Padding(2);
-            this.panelPersonalInfo.Name = "panelPersonalInfo";
-            this.panelPersonalInfo.Size = new System.Drawing.Size(946, 582);
-            this.panelPersonalInfo.TabIndex = 3;
-            this.panelPersonalInfo.Visible = false;
-            // 
-            // lblComingSoonPI
-            // 
-            this.lblComingSoonPI.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblComingSoonPI.Font = new System.Drawing.Font("Segoe UI", 14F);
-            this.lblComingSoonPI.ForeColor = System.Drawing.Color.Gray;
-            this.lblComingSoonPI.Location = new System.Drawing.Point(0, 0);
-            this.lblComingSoonPI.Name = "lblComingSoonPI";
-            this.lblComingSoonPI.Size = new System.Drawing.Size(946, 582);
-            this.lblComingSoonPI.TabIndex = 0;
-            this.lblComingSoonPI.Text = "Personal Information\r\nComing Soon";
-            this.lblComingSoonPI.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            // 
-            // panelArrestDetails
-            // 
-            this.panelArrestDetails.BackColor = System.Drawing.Color.WhiteSmoke;
-            this.panelArrestDetails.Controls.Add(this.lblComingSoonAD);
-            this.panelArrestDetails.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelArrestDetails.Location = new System.Drawing.Point(167, 2);
-            this.panelArrestDetails.Margin = new System.Windows.Forms.Padding(2);
-            this.panelArrestDetails.Name = "panelArrestDetails";
-            this.panelArrestDetails.Size = new System.Drawing.Size(946, 582);
-            this.panelArrestDetails.TabIndex = 4;
-            this.panelArrestDetails.Visible = false;
-            // 
-            // lblComingSoonAD
-            // 
-            this.lblComingSoonAD.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblComingSoonAD.Font = new System.Drawing.Font("Segoe UI", 14F);
-            this.lblComingSoonAD.ForeColor = System.Drawing.Color.Gray;
-            this.lblComingSoonAD.Location = new System.Drawing.Point(0, 0);
-            this.lblComingSoonAD.Name = "lblComingSoonAD";
-            this.lblComingSoonAD.Size = new System.Drawing.Size(946, 582);
-            this.lblComingSoonAD.TabIndex = 0;
-            this.lblComingSoonAD.Text = "Arrest Details\r\nComing Soon";
-            this.lblComingSoonAD.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            // 
-            // panelSupportCenter
-            // 
-            this.panelSupportCenter.BackColor = System.Drawing.Color.WhiteSmoke;
-            this.panelSupportCenter.Controls.Add(this.lblComingSoonSC);
-            this.panelSupportCenter.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelSupportCenter.Location = new System.Drawing.Point(167, 2);
-            this.panelSupportCenter.Margin = new System.Windows.Forms.Padding(2);
-            this.panelSupportCenter.Name = "panelSupportCenter";
-            this.panelSupportCenter.Size = new System.Drawing.Size(946, 582);
-            this.panelSupportCenter.TabIndex = 5;
-            this.panelSupportCenter.Visible = false;
-            // 
-            // lblComingSoonSC
-            // 
-            this.lblComingSoonSC.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.lblComingSoonSC.Font = new System.Drawing.Font("Segoe UI", 14F);
-            this.lblComingSoonSC.ForeColor = System.Drawing.Color.Gray;
-            this.lblComingSoonSC.Location = new System.Drawing.Point(0, 0);
-            this.lblComingSoonSC.Name = "lblComingSoonSC";
-            this.lblComingSoonSC.Size = new System.Drawing.Size(946, 582);
-            this.lblComingSoonSC.TabIndex = 0;
-            this.lblComingSoonSC.Text = "Support Center\r\nComing Soon";
-            this.lblComingSoonSC.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            // 
             // panelCenter
             // 
             this.panelCenter.Controls.Add(this.pbLiveFeed);
             this.panelCenter.Controls.Add(this.tlpCenterButtons);
             this.panelCenter.Controls.Add(this.lblShotType);
             this.panelCenter.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelCenter.Location = new System.Drawing.Point(167, 2);
-            this.panelCenter.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.panelCenter.Location = new System.Drawing.Point(689, 548);
+            this.panelCenter.Margin = new System.Windows.Forms.Padding(2);
             this.panelCenter.Name = "panelCenter";
             this.panelCenter.Padding = new System.Windows.Forms.Padding(4, 5, 4, 5);
-            this.panelCenter.Size = new System.Drawing.Size(518, 582);
+            this.panelCenter.Size = new System.Drawing.Size(424, 16);
             this.panelCenter.TabIndex = 1;
             // 
             // pbLiveFeed
@@ -303,9 +230,9 @@ namespace PNP_Mugshot
             this.pbLiveFeed.BackColor = System.Drawing.Color.Black;
             this.pbLiveFeed.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pbLiveFeed.Location = new System.Drawing.Point(4, 29);
-            this.pbLiveFeed.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.pbLiveFeed.Margin = new System.Windows.Forms.Padding(2);
             this.pbLiveFeed.Name = "pbLiveFeed";
-            this.pbLiveFeed.Size = new System.Drawing.Size(510, 503);
+            this.pbLiveFeed.Size = new System.Drawing.Size(416, 0);
             this.pbLiveFeed.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pbLiveFeed.TabIndex = 0;
             this.pbLiveFeed.TabStop = false;
@@ -317,11 +244,11 @@ namespace PNP_Mugshot
             this.tlpCenterButtons.Controls.Add(this.btnRotate);
             this.tlpCenterButtons.Controls.Add(this.chkFlash);
             this.tlpCenterButtons.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.tlpCenterButtons.Location = new System.Drawing.Point(4, 532);
-            this.tlpCenterButtons.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpCenterButtons.Location = new System.Drawing.Point(4, -34);
+            this.tlpCenterButtons.Margin = new System.Windows.Forms.Padding(2);
             this.tlpCenterButtons.Name = "tlpCenterButtons";
             this.tlpCenterButtons.Padding = new System.Windows.Forms.Padding(2);
-            this.tlpCenterButtons.Size = new System.Drawing.Size(510, 45);
+            this.tlpCenterButtons.Size = new System.Drawing.Size(416, 45);
             this.tlpCenterButtons.TabIndex = 1;
             this.tlpCenterButtons.WrapContents = false;
             // 
@@ -392,7 +319,7 @@ namespace PNP_Mugshot
             this.lblShotType.Location = new System.Drawing.Point(4, 5);
             this.lblShotType.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             this.lblShotType.Name = "lblShotType";
-            this.lblShotType.Size = new System.Drawing.Size(510, 24);
+            this.lblShotType.Size = new System.Drawing.Size(416, 24);
             this.lblShotType.TabIndex = 2;
             this.lblShotType.Text = "Current: Front";
             this.lblShotType.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -403,11 +330,11 @@ namespace PNP_Mugshot
             this.panelRight.Controls.Add(this.tlpRightControls);
             this.panelRight.Controls.Add(this.tlpRightButtons);
             this.panelRight.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.panelRight.Location = new System.Drawing.Point(689, 2);
-            this.panelRight.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.panelRight.Location = new System.Drawing.Point(689, 568);
+            this.panelRight.Margin = new System.Windows.Forms.Padding(2);
             this.panelRight.Name = "panelRight";
             this.panelRight.Padding = new System.Windows.Forms.Padding(4, 5, 4, 5);
-            this.panelRight.Size = new System.Drawing.Size(424, 582);
+            this.panelRight.Size = new System.Drawing.Size(424, 16);
             this.panelRight.TabIndex = 2;
             // 
             // tlpPlaceholders
@@ -425,14 +352,14 @@ namespace PNP_Mugshot
             this.tlpPlaceholders.Controls.Add(this.pbWholeBody, 1, 3);
             this.tlpPlaceholders.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpPlaceholders.Location = new System.Drawing.Point(4, 5);
-            this.tlpPlaceholders.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpPlaceholders.Margin = new System.Windows.Forms.Padding(2);
             this.tlpPlaceholders.Name = "tlpPlaceholders";
             this.tlpPlaceholders.RowCount = 4;
             this.tlpPlaceholders.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 18F));
             this.tlpPlaceholders.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.tlpPlaceholders.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 18F));
             this.tlpPlaceholders.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 50F));
-            this.tlpPlaceholders.Size = new System.Drawing.Size(416, 429);
+            this.tlpPlaceholders.Size = new System.Drawing.Size(416, 0);
             this.tlpPlaceholders.TabIndex = 0;
             // 
             // lblFront
@@ -466,10 +393,10 @@ namespace PNP_Mugshot
             this.pbFront.Cursor = System.Windows.Forms.Cursors.Hand;
             this.pbFront.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pbFront.Location = new System.Drawing.Point(2, 20);
-            this.pbFront.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.pbFront.Margin = new System.Windows.Forms.Padding(2);
             this.pbFront.MinimumSize = new System.Drawing.Size(87, 122);
             this.pbFront.Name = "pbFront";
-            this.pbFront.Size = new System.Drawing.Size(204, 192);
+            this.pbFront.Size = new System.Drawing.Size(204, 122);
             this.pbFront.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pbFront.TabIndex = 2;
             this.pbFront.TabStop = false;
@@ -482,10 +409,10 @@ namespace PNP_Mugshot
             this.pbSideLeft.Cursor = System.Windows.Forms.Cursors.Hand;
             this.pbSideLeft.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pbSideLeft.Location = new System.Drawing.Point(210, 20);
-            this.pbSideLeft.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.pbSideLeft.Margin = new System.Windows.Forms.Padding(2);
             this.pbSideLeft.MinimumSize = new System.Drawing.Size(87, 122);
             this.pbSideLeft.Name = "pbSideLeft";
-            this.pbSideLeft.Size = new System.Drawing.Size(204, 192);
+            this.pbSideLeft.Size = new System.Drawing.Size(204, 122);
             this.pbSideLeft.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pbSideLeft.TabIndex = 3;
             this.pbSideLeft.TabStop = false;
@@ -495,7 +422,7 @@ namespace PNP_Mugshot
             // 
             this.lblSideRight.Dock = System.Windows.Forms.DockStyle.Fill;
             this.lblSideRight.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Bold);
-            this.lblSideRight.Location = new System.Drawing.Point(2, 214);
+            this.lblSideRight.Location = new System.Drawing.Point(2, 1);
             this.lblSideRight.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             this.lblSideRight.Name = "lblSideRight";
             this.lblSideRight.Size = new System.Drawing.Size(204, 18);
@@ -507,7 +434,7 @@ namespace PNP_Mugshot
             // 
             this.lblWholeBody.Dock = System.Windows.Forms.DockStyle.Fill;
             this.lblWholeBody.Font = new System.Drawing.Font("Segoe UI", 8F, System.Drawing.FontStyle.Bold);
-            this.lblWholeBody.Location = new System.Drawing.Point(210, 214);
+            this.lblWholeBody.Location = new System.Drawing.Point(210, 1);
             this.lblWholeBody.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             this.lblWholeBody.Name = "lblWholeBody";
             this.lblWholeBody.Size = new System.Drawing.Size(204, 18);
@@ -521,11 +448,11 @@ namespace PNP_Mugshot
             this.pbSideRight.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.pbSideRight.Cursor = System.Windows.Forms.Cursors.Hand;
             this.pbSideRight.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pbSideRight.Location = new System.Drawing.Point(2, 234);
-            this.pbSideRight.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.pbSideRight.Location = new System.Drawing.Point(2, 21);
+            this.pbSideRight.Margin = new System.Windows.Forms.Padding(2);
             this.pbSideRight.MinimumSize = new System.Drawing.Size(87, 122);
             this.pbSideRight.Name = "pbSideRight";
-            this.pbSideRight.Size = new System.Drawing.Size(204, 193);
+            this.pbSideRight.Size = new System.Drawing.Size(204, 122);
             this.pbSideRight.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pbSideRight.TabIndex = 6;
             this.pbSideRight.TabStop = false;
@@ -537,11 +464,11 @@ namespace PNP_Mugshot
             this.pbWholeBody.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
             this.pbWholeBody.Cursor = System.Windows.Forms.Cursors.Hand;
             this.pbWholeBody.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pbWholeBody.Location = new System.Drawing.Point(210, 234);
-            this.pbWholeBody.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.pbWholeBody.Location = new System.Drawing.Point(210, 21);
+            this.pbWholeBody.Margin = new System.Windows.Forms.Padding(2);
             this.pbWholeBody.MinimumSize = new System.Drawing.Size(87, 122);
             this.pbWholeBody.Name = "pbWholeBody";
-            this.pbWholeBody.Size = new System.Drawing.Size(204, 193);
+            this.pbWholeBody.Size = new System.Drawing.Size(204, 122);
             this.pbWholeBody.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pbWholeBody.TabIndex = 7;
             this.pbWholeBody.TabStop = false;
@@ -559,8 +486,8 @@ namespace PNP_Mugshot
             this.tlpRightControls.Controls.Add(this.lblStoragePath, 0, 2);
             this.tlpRightControls.Controls.Add(this.btnChangeStoragePath, 1, 2);
             this.tlpRightControls.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.tlpRightControls.Location = new System.Drawing.Point(4, 434);
-            this.tlpRightControls.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpRightControls.Location = new System.Drawing.Point(4, -132);
+            this.tlpRightControls.Margin = new System.Windows.Forms.Padding(2);
             this.tlpRightControls.Name = "tlpRightControls";
             this.tlpRightControls.RowCount = 3;
             this.tlpRightControls.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 33F));
@@ -586,8 +513,9 @@ namespace PNP_Mugshot
             this.cmbCameraSelector.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.cmbCameraSelector.FormattingEnabled = true;
             this.cmbCameraSelector.Location = new System.Drawing.Point(147, 5);
-            this.cmbCameraSelector.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.cmbCameraSelector.Margin = new System.Windows.Forms.Padding(2);
             this.cmbCameraSelector.Name = "cmbCameraSelector";
+            this.cmbCameraSelector.Size = new System.Drawing.Size(267, 21);
             this.cmbCameraSelector.TabIndex = 1;
             this.cmbCameraSelector.SelectedIndexChanged += new System.EventHandler(this.cmbCameraSelector_SelectedIndexChanged);
             // 
@@ -607,8 +535,9 @@ namespace PNP_Mugshot
             // 
             this.txtSuspectFileName.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.txtSuspectFileName.Location = new System.Drawing.Point(147, 38);
-            this.txtSuspectFileName.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.txtSuspectFileName.Margin = new System.Windows.Forms.Padding(2);
             this.txtSuspectFileName.Name = "txtSuspectFileName";
+            this.txtSuspectFileName.Size = new System.Drawing.Size(267, 20);
             this.txtSuspectFileName.TabIndex = 3;
             this.txtSuspectFileName.TextChanged += new System.EventHandler(this.txtSuspectFileName_TextChanged);
             // 
@@ -631,7 +560,7 @@ namespace PNP_Mugshot
             this.btnChangeStoragePath.AutoSize = true;
             this.btnChangeStoragePath.Font = new System.Drawing.Font("Segoe UI", 8F);
             this.btnChangeStoragePath.Location = new System.Drawing.Point(147, 69);
-            this.btnChangeStoragePath.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.btnChangeStoragePath.Margin = new System.Windows.Forms.Padding(2);
             this.btnChangeStoragePath.Name = "btnChangeStoragePath";
             this.btnChangeStoragePath.Size = new System.Drawing.Size(66, 23);
             this.btnChangeStoragePath.TabIndex = 5;
@@ -643,8 +572,8 @@ namespace PNP_Mugshot
             this.tlpRightButtons.Controls.Add(this.btnSaveSuspect);
             this.tlpRightButtons.Controls.Add(this.btnClear);
             this.tlpRightButtons.Dock = System.Windows.Forms.DockStyle.Bottom;
-            this.tlpRightButtons.Location = new System.Drawing.Point(4, 532);
-            this.tlpRightButtons.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpRightButtons.Location = new System.Drawing.Point(4, -34);
+            this.tlpRightButtons.Margin = new System.Windows.Forms.Padding(2);
             this.tlpRightButtons.Name = "tlpRightButtons";
             this.tlpRightButtons.Padding = new System.Windows.Forms.Padding(2);
             this.tlpRightButtons.Size = new System.Drawing.Size(416, 45);
@@ -692,19 +621,80 @@ namespace PNP_Mugshot
             this.tlpMain.Controls.Add(this.panelCenter, 1, 0);
             this.tlpMain.Controls.Add(this.panelRight, 2, 0);
             this.tlpMain.Controls.Add(this.panelPersonalInfo, 1, 0);
-            this.tlpMain.SetColumnSpan(this.panelPersonalInfo, 2);
             this.tlpMain.Controls.Add(this.panelArrestDetails, 1, 0);
-            this.tlpMain.SetColumnSpan(this.panelArrestDetails, 2);
             this.tlpMain.Controls.Add(this.panelSupportCenter, 1, 0);
-            this.tlpMain.SetColumnSpan(this.panelSupportCenter, 2);
             this.tlpMain.Dock = System.Windows.Forms.DockStyle.Fill;
             this.tlpMain.Location = new System.Drawing.Point(0, 0);
-            this.tlpMain.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.tlpMain.Margin = new System.Windows.Forms.Padding(2);
             this.tlpMain.Name = "tlpMain";
             this.tlpMain.RowCount = 1;
             this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20F));
+            this.tlpMain.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20F));
             this.tlpMain.Size = new System.Drawing.Size(1115, 586);
             this.tlpMain.TabIndex = 0;
+            // 
+            // panelPersonalInfo
+            // 
+            this.panelPersonalInfo.BackColor = System.Drawing.Color.White;
+            this.tlpMain.SetColumnSpan(this.panelPersonalInfo, 2);
+            this.panelPersonalInfo.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelPersonalInfo.Location = new System.Drawing.Point(167, 2);
+            this.panelPersonalInfo.Margin = new System.Windows.Forms.Padding(2);
+            this.panelPersonalInfo.Name = "panelPersonalInfo";
+            this.panelPersonalInfo.Size = new System.Drawing.Size(946, 542);
+            this.panelPersonalInfo.TabIndex = 3;
+            this.panelPersonalInfo.Visible = false;
+            // 
+            // panelArrestDetails
+            // 
+            this.panelArrestDetails.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.tlpMain.SetColumnSpan(this.panelArrestDetails, 2);
+            this.panelArrestDetails.Controls.Add(this.lblComingSoonAD);
+            this.panelArrestDetails.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelArrestDetails.Location = new System.Drawing.Point(2, 548);
+            this.panelArrestDetails.Margin = new System.Windows.Forms.Padding(2);
+            this.panelArrestDetails.Name = "panelArrestDetails";
+            this.panelArrestDetails.Size = new System.Drawing.Size(683, 16);
+            this.panelArrestDetails.TabIndex = 4;
+            this.panelArrestDetails.Visible = false;
+            // 
+            // lblComingSoonAD
+            // 
+            this.lblComingSoonAD.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblComingSoonAD.Font = new System.Drawing.Font("Segoe UI", 14F);
+            this.lblComingSoonAD.ForeColor = System.Drawing.Color.Gray;
+            this.lblComingSoonAD.Location = new System.Drawing.Point(0, 0);
+            this.lblComingSoonAD.Name = "lblComingSoonAD";
+            this.lblComingSoonAD.Size = new System.Drawing.Size(683, 16);
+            this.lblComingSoonAD.TabIndex = 0;
+            this.lblComingSoonAD.Text = "Arrest Details\r\nComing Soon";
+            this.lblComingSoonAD.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            // 
+            // panelSupportCenter
+            // 
+            this.panelSupportCenter.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.tlpMain.SetColumnSpan(this.panelSupportCenter, 2);
+            this.panelSupportCenter.Controls.Add(this.lblComingSoonSC);
+            this.panelSupportCenter.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.panelSupportCenter.Location = new System.Drawing.Point(2, 568);
+            this.panelSupportCenter.Margin = new System.Windows.Forms.Padding(2);
+            this.panelSupportCenter.Name = "panelSupportCenter";
+            this.panelSupportCenter.Size = new System.Drawing.Size(683, 16);
+            this.panelSupportCenter.TabIndex = 5;
+            this.panelSupportCenter.Visible = false;
+            // 
+            // lblComingSoonSC
+            // 
+            this.lblComingSoonSC.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblComingSoonSC.Font = new System.Drawing.Font("Segoe UI", 14F);
+            this.lblComingSoonSC.ForeColor = System.Drawing.Color.Gray;
+            this.lblComingSoonSC.Location = new System.Drawing.Point(0, 0);
+            this.lblComingSoonSC.Name = "lblComingSoonSC";
+            this.lblComingSoonSC.Size = new System.Drawing.Size(683, 16);
+            this.lblComingSoonSC.TabIndex = 0;
+            this.lblComingSoonSC.Text = "Support Center\r\nComing Soon";
+            this.lblComingSoonSC.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // SAMS
             // 
@@ -712,7 +702,7 @@ namespace PNP_Mugshot
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1115, 586);
             this.Controls.Add(this.tlpMain);
-            this.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.Margin = new System.Windows.Forms.Padding(2);
             this.MinimumSize = new System.Drawing.Size(900, 600);
             this.Name = "SAMS";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
@@ -723,6 +713,7 @@ namespace PNP_Mugshot
             this.panelLeft.ResumeLayout(false);
             this.tlpNav.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.picLogo)).EndInit();
+            this.flpNavButtons.ResumeLayout(false);
             this.panelCenter.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.pbLiveFeed)).EndInit();
             this.tlpCenterButtons.ResumeLayout(false);
@@ -737,8 +728,6 @@ namespace PNP_Mugshot
             this.tlpRightControls.PerformLayout();
             this.tlpRightButtons.ResumeLayout(false);
             this.tlpMain.ResumeLayout(false);
-            this.flpNavButtons.ResumeLayout(false);
-            this.panelPersonalInfo.ResumeLayout(false);
             this.panelArrestDetails.ResumeLayout(false);
             this.panelSupportCenter.ResumeLayout(false);
             this.ResumeLayout(false);
@@ -791,7 +780,6 @@ namespace PNP_Mugshot
 
         // Placeholder content panels
         private System.Windows.Forms.Panel panelPersonalInfo;
-        private System.Windows.Forms.Label lblComingSoonPI;
         private System.Windows.Forms.Panel panelArrestDetails;
         private System.Windows.Forms.Label lblComingSoonAD;
         private System.Windows.Forms.Panel panelSupportCenter;
