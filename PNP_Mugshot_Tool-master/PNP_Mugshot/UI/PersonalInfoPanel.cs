@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
-using System.Threading.Tasks;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using PNP_Mugshot;
 using PNP_Mugshot.Models;
 using PNP_Mugshot.Services;
 
@@ -12,43 +10,36 @@ namespace PNP_Mugshot.UI
 {
     public class PersonalInfoPanel : UserControl
     {
-        private readonly IFingerprintService _fingerprintService;
         private readonly StorageService _storageService;
-        private readonly FingerprintSession _fingerprintSession = new FingerprintSession();
-
-        private readonly Dictionary<FingerprintType, FingerprintPlaceholderControl> _placeholders
-            = new Dictionary<FingerprintType, FingerprintPlaceholderControl>();
-
-        private readonly Dictionary<string, TextBox> _fields = new Dictionary<string, TextBox>();
-
-        private ComboBox _cmbDevice;
-        private Button _btnRefreshDevices;
-        private List<FingerprintDeviceInfo> _deviceList = new List<FingerprintDeviceInfo>();
-        private Button _btnSave;
-        private Button _btnClear;
+        private readonly Dictionary<string, Control> _fields = new Dictionary<string, Control>();
+        private readonly Dictionary<ShotType, PictureBox> _mugshotBoxes = new Dictionary<ShotType, PictureBox>();
         private Label _lblToast;
         private Timer _toastTimer;
         private string _storagePath;
 
-        private static readonly Color HeaderColor = Color.FromArgb(30, 30, 80);
-        private static readonly Color FieldLabelColor = Color.FromArgb(50, 50, 50);
+        public event EventHandler ExportPdfRequested;
+        public event EventHandler ExportDocxRequested;
+        public event EventHandler PrintRequested;
 
-        public PersonalInfoPanel(IFingerprintService fingerprintService, StorageService storageService, string storagePath)
+        private static readonly Font LabelFont = new Font(Constants.Form.FontFamily, Constants.Form.LabelFontSize, FontStyle.Bold);
+        private static readonly Font FieldFont = new Font(Constants.Form.FontFamily, Constants.Form.FieldFontSize);
+        private static readonly Font HeaderFont = new Font(Constants.Form.FontFamily, Constants.Form.HeaderFontSize, FontStyle.Bold);
+        private static readonly Font TitleFont = new Font(Constants.Form.FontFamily, Constants.Form.TitleFontSize, FontStyle.Bold);
+
+        public PersonalInfoPanel(StorageService storageService, string storagePath)
         {
-            _fingerprintService = fingerprintService;
             _storageService = storageService;
             _storagePath = storagePath;
 
-            this.DoubleBuffered = true;
-            this.Dock = DockStyle.Fill;
-            this.BackColor = Color.White;
-            this.AutoScroll = true;
+            DoubleBuffered = true;
+            Dock = DockStyle.Fill;
+            BackColor = Constants.Form.FormBackground;
+            AutoScroll = true;
 
             _toastTimer = new Timer { Interval = 3000 };
             _toastTimer.Tick += (s, e) =>
             {
-                if (_lblToast != null)
-                    _lblToast.Visible = false;
+                if (_lblToast != null) _lblToast.Visible = false;
                 _toastTimer.Stop();
             };
 
@@ -61,13 +52,106 @@ namespace PNP_Mugshot.UI
             set => _storagePath = value;
         }
 
+        public PersonInfo GetPersonInfo()
+        {
+            return new PersonInfo
+            {
+                PnpControlNumber = GetFieldText("PnpControlNumber"),
+                ClassBox1 = GetFieldText("ClassBox1"),
+                ClassBox2 = GetFieldText("ClassBox2"),
+                ClassBox3 = GetFieldText("ClassBox3"),
+                ClassBox4 = GetFieldText("ClassBox4"),
+                ClassBox5 = GetFieldText("ClassBox5"),
+                LastName = GetFieldText("LastName"),
+                FirstName = GetFieldText("FirstName"),
+                MiddleName = GetFieldText("MiddleName"),
+                NickName = GetFieldText("NickName"),
+                BarCodeNr = GetFieldText("BarCodeNr"),
+                Address = GetFieldText("Address"),
+                DateOfBirth = ParseDate(GetFieldText("DateOfBirth")),
+                Sex = GetFieldText("Sex"),
+                PlaceOfBirth = GetFieldText("PlaceOfBirth"),
+                Citizenship = GetFieldText("Citizenship"),
+                Occupation = GetFieldText("Occupation"),
+                Fpc = GetFieldText("Fpc"),
+                Build = GetFieldText("Build"),
+                BloodType = GetFieldText("BloodType"),
+                Ref = GetFieldText("Ref"),
+                PoliceStation = GetFieldText("PoliceStation"),
+                ArrestNr = GetFieldText("ArrestNr"),
+                BarcodeNumber = GetFieldText("BarcodeNumber"),
+                MugshotFrontPath = GetMugshotPath(ShotType.Front),
+                MugshotSideLeftPath = GetMugshotPath(ShotType.SideLeft),
+                MugshotSideRightPath = GetMugshotPath(ShotType.SideRight),
+                MugshotWholeBodyPath = GetMugshotPath(ShotType.WholeBody)
+            };
+        }
+
+        public void SetPersonInfo(PersonInfo info)
+        {
+            if (info == null) return;
+            SetFieldText("PnpControlNumber", info.PnpControlNumber);
+            SetFieldText("ClassBox1", info.ClassBox1);
+            SetFieldText("ClassBox2", info.ClassBox2);
+            SetFieldText("ClassBox3", info.ClassBox3);
+            SetFieldText("ClassBox4", info.ClassBox4);
+            SetFieldText("ClassBox5", info.ClassBox5);
+            SetFieldText("LastName", info.LastName);
+            SetFieldText("FirstName", info.FirstName);
+            SetFieldText("MiddleName", info.MiddleName);
+            SetFieldText("NickName", info.NickName);
+            SetFieldText("BarCodeNr", info.BarCodeNr);
+            SetFieldText("Address", info.Address);
+            SetFieldText("DateOfBirth", info.DateOfBirth?.ToString("MM/dd/yyyy") ?? "");
+            SetFieldText("Sex", info.Sex);
+            SetFieldText("PlaceOfBirth", info.PlaceOfBirth);
+            SetFieldText("Citizenship", info.Citizenship);
+            SetFieldText("Occupation", info.Occupation);
+            SetFieldText("Fpc", info.Fpc);
+            SetFieldText("Build", info.Build);
+            SetFieldText("BloodType", info.BloodType);
+            SetFieldText("Ref", info.Ref);
+            SetFieldText("PoliceStation", info.PoliceStation);
+            SetFieldText("ArrestNr", info.ArrestNr);
+            SetFieldText("BarcodeNumber", info.BarcodeNumber);
+
+            LoadMugshotFromPath(ShotType.Front, info.MugshotFrontPath);
+            LoadMugshotFromPath(ShotType.SideLeft, info.MugshotSideLeftPath);
+            LoadMugshotFromPath(ShotType.SideRight, info.MugshotSideRightPath);
+            LoadMugshotFromPath(ShotType.WholeBody, info.MugshotWholeBodyPath);
+        }
+
+        public void HighlightFields(IEnumerable<string> fieldNames)
+        {
+            foreach (var kvp in _fields)
+            {
+                if (kvp.Value is TextBox tb)
+                    tb.BackColor = Constants.Form.FieldBackground;
+            }
+
+            foreach (var name in fieldNames)
+            {
+                if (_fields.ContainsKey(name) && _fields[name] is TextBox tb)
+                    tb.BackColor = Color.FromArgb(255, 220, 220);
+            }
+        }
+
+        public void ClearHighlights()
+        {
+            foreach (var kvp in _fields)
+            {
+                if (kvp.Value is TextBox tb)
+                    tb.BackColor = Constants.Form.FieldBackground;
+            }
+        }
+
         private void BuildLayout()
         {
             var outerPanel = new Panel
             {
                 Dock = DockStyle.Fill,
                 AutoScroll = true,
-                Padding = new Padding(12)
+                Padding = new Padding(16)
             };
 
             var root = new TableLayoutPanel
@@ -76,336 +160,421 @@ namespace PNP_Mugshot.UI
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1,
-                RowCount = 5,
-                MinimumSize = new Size(640, 0),
+                MinimumSize = new Size(700, 0),
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // header
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // form fields
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // fingerprint section
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // toast
-            root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // buttons
 
-            root.Controls.Add(BuildFormHeader(), 0, 0);
-            root.Controls.Add(BuildFormFields(), 0, 1);
-            root.Controls.Add(BuildFingerprintSection(), 0, 2);
-            root.Controls.Add(BuildToastLabel(), 0, 3);
-            root.Controls.Add(BuildButtonBar(), 0, 4);
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildHeaderRow(), 0, 0);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildNameRow(), 0, 1);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildBarCodeRow(), 0, 2);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildAddressRow(), 0, 3);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildDetailsRow(), 0, 4);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildAfisRow(), 0, 5);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildMugshotSection(), 0, 6);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildBottomStub(), 0, 7);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildToastLabel(), 0, 8);
+
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(BuildButtonBar(), 0, 9);
+
+            root.RowCount = 10;
 
             outerPanel.Controls.Add(root);
-            this.Controls.Add(outerPanel);
+            Controls.Add(outerPanel);
 
-            void UpdateRootWidth()
+            void UpdateWidth()
             {
                 if (root.Parent != null)
-                    root.Width = Math.Max(root.MinimumSize.Width, root.Parent.ClientSize.Width - 24);
+                    root.Width = Math.Max(root.MinimumSize.Width, root.Parent.ClientSize.Width - 32);
             }
-            outerPanel.Resize += (s, e) => UpdateRootWidth();
-            UpdateRootWidth();
+            outerPanel.Resize += (s, e) => UpdateWidth();
+            UpdateWidth();
         }
 
-        private Control BuildFormHeader()
-        {
-            var panel = new Panel { Dock = DockStyle.Top, Height = 50, Padding = new Padding(0, 4, 0, 4) };
-
-            var lbl = new Label
-            {
-                Text = "C1          PNP PERSONAL INFORMATION FORM",
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 14F, FontStyle.Bold),
-                ForeColor = HeaderColor,
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-            lbl.AccessibleName = "Form header";
-            panel.Controls.Add(lbl);
-
-            var border = new Panel { Dock = DockStyle.Bottom, Height = 2, BackColor = HeaderColor };
-            panel.Controls.Add(border);
-
-            return panel;
-        }
-
-        private Control BuildFormFields()
+        private Control BuildHeaderRow()
         {
             var tlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 6,
-                Padding = new Padding(0, 6, 0, 6)
+                Height = 40,
+                ColumnCount = 8,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
             };
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));   // C1
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));  // "PNP Control Number" label
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));   // PNP Control Number field
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));  // CLASSIFICATION label
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 32));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            int row = 0;
-            AddFieldRow(tlp, row, "PNP Control No.", "PnpControlNumber", 1, 3);
-            AddFieldRow(tlp, row, "Classification", "Classification", 5, 1);
-            row++;
+            tlp.Controls.Add(MakeHeaderLabel("C1", ContentAlignment.MiddleCenter), 0, 0);
+            tlp.Controls.Add(MakeLabel("PNP Control Number"), 1, 0);
+            tlp.Controls.Add(MakeField("PnpControlNumber"), 2, 0);
+            tlp.Controls.Add(MakeLabel("CLASSIFICATION"), 3, 0);
 
-            AddFieldRow(tlp, row, "Last Name", "LastName", 1, 1);
-            AddFieldRow(tlp, row, "First Name", "FirstName", 3, 1);
-            AddFieldRow(tlp, row, "Middle Name", "MiddleName", 5, 1);
-            row++;
-
-            AddFieldRow(tlp, row, "Nick Name", "NickName", 1, 1);
-            AddFieldRow(tlp, row, "Bar Code Nr", "BarCodeNr", 3, 3);
-            row++;
-
-            AddFieldRow(tlp, row, "Address", "Address", 1, 5);
-            row++;
-
-            AddFieldRow(tlp, row, "Date of Birth", "DateOfBirth", 1, 1);
-            AddFieldRow(tlp, row, "Sex", "Sex", 3, 1);
-            AddFieldRow(tlp, row, "Place of Birth", "PlaceOfBirth", 5, 1);
-            row++;
-
-            AddFieldRow(tlp, row, "Citizenship", "Citizenship", 1, 1);
-            AddFieldRow(tlp, row, "Occupation", "Occupation", 3, 1);
-            AddFieldRow(tlp, row, "FPC", "Fpc", 5, 1);
-            row++;
-
-            AddFieldRow(tlp, row, "Build", "Build", 1, 1);
-            AddFieldRow(tlp, row, "Blood Type", "BloodType", 3, 1);
-            AddFieldRow(tlp, row, "REF", "Ref", 5, 1);
-            row++;
-
-            AddFieldRow(tlp, row, "Police Station", "PoliceStation", 1, 1);
-            AddFieldRow(tlp, row, "Arrest Nr", "ArrestNr", 3, 1);
-            AddFieldRow(tlp, row, "Barcode Number", "BarcodeNumber", 5, 1);
-            row++;
-
-            tlp.RowCount = row;
-            for (int r = 0; r < row; r++)
-                tlp.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+            for (int i = 1; i <= 4; i++)
+                tlp.Controls.Add(MakeSmallBox("ClassBox" + i), 3 + i, 0);
 
             return tlp;
         }
 
-        private void AddFieldRow(TableLayoutPanel tlp, int row, string label, string fieldKey, int col, int colSpan)
+        private Control BuildNameRow()
         {
-            if (col == 1 || !tlp.Controls.ContainsKey("lbl_row_" + row))
-            {
-                var lbl = new Label
-                {
-                    Text = label + ":",
-                    Dock = DockStyle.Fill,
-                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                    ForeColor = FieldLabelColor,
-                    TextAlign = ContentAlignment.MiddleRight,
-                    Padding = new Padding(0, 0, 4, 0),
-                    Name = "lbl_row_" + row + "_" + col
-                };
-                lbl.AccessibleName = label;
-
-                int labelCol = col - 1;
-                if (labelCol >= 0)
-                    tlp.Controls.Add(lbl, labelCol, row);
-            }
-            else
-            {
-                var lbl = new Label
-                {
-                    Text = label + ":",
-                    Dock = DockStyle.Fill,
-                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                    ForeColor = FieldLabelColor,
-                    TextAlign = ContentAlignment.MiddleRight,
-                    Padding = new Padding(0, 0, 4, 0)
-                };
-                lbl.AccessibleName = label;
-                tlp.Controls.Add(lbl, col - 1, row);
-            }
-
-            var txt = new TextBox
-            {
-                Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 9.5F),
-                Anchor = AnchorStyles.Left | AnchorStyles.Right,
-                Name = "txt_" + fieldKey
-            };
-            txt.AccessibleName = label;
-            tlp.Controls.Add(txt, col, row);
-            if (colSpan > 1)
-                tlp.SetColumnSpan(txt, colSpan);
-
-            _fields[fieldKey] = txt;
-        }
-
-        private Control BuildFingerprintSection()
-        {
-            const int PlaceholderWidth = 100;
-            int placeholderHeight = (int)(PlaceholderWidth / Constants.FingerprintPlaceholderAspectRatio);
-            int rowHeight = placeholderHeight + 76;
-            int sectionHeight = 26 + 2 + 36 + (rowHeight * 2) + 12;
-
-            var container = new Panel
+            var tlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = sectionHeight,
-                Padding = new Padding(0, 8, 0, 0)
+                Height = 40,
+                ColumnCount = 8,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
             };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var sectionLabel = new Label
-            {
-                Text = "FINGERPRINTS",
-                Dock = DockStyle.Top,
-                Height = 24,
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = HeaderColor,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(0, 0, 0, 4)
-            };
-            sectionLabel.AccessibleName = "Fingerprints section";
+            tlp.Controls.Add(MakeLabel("Last Name"), 0, 0);
+            tlp.Controls.Add(MakeField("LastName"), 1, 0);
+            tlp.Controls.Add(MakeLabel("First Name"), 2, 0);
+            tlp.Controls.Add(MakeField("FirstName"), 3, 0);
+            tlp.Controls.Add(MakeLabel("Middle Name"), 4, 0);
+            tlp.Controls.Add(MakeField("MiddleName"), 5, 0);
+            tlp.Controls.Add(MakeLabel("Nick Name"), 6, 0);
+            tlp.Controls.Add(MakeField("NickName"), 7, 0);
 
-            var divider = new Panel { Dock = DockStyle.Top, Height = 2, BackColor = HeaderColor };
-
-            var deviceBar = BuildDeviceSelector();
-
-            var fpLayout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = FingerprintTypeExtensions.FingersPerHand,
-                RowCount = 2,
-                Padding = new Padding(0, 6, 0, 0)
-            };
-            for (int c = 0; c < FingerprintTypeExtensions.FingersPerHand; c++)
-                fpLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-            fpLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-            fpLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, rowHeight));
-
-            for (int i = 0; i < FingerprintTypeExtensions.AllTypes.Length; i++)
-            {
-                var fpType = FingerprintTypeExtensions.AllTypes[i];
-                int row = i / FingerprintTypeExtensions.FingersPerHand;
-                int col = i % FingerprintTypeExtensions.FingersPerHand;
-
-                var placeholder = new FingerprintPlaceholderControl
-                {
-                    Dock = DockStyle.Fill,
-                    Title = fpType.ToDisplayName(),
-                    FingerprintSlot = fpType,
-                    Margin = new Padding(3)
-                };
-                placeholder.AccessibleName = fpType.ToDisplayName() + " fingerprint";
-                placeholder.ScanRequested += OnPlaceholderScanRequested;
-                placeholder.ImageChanged += OnPlaceholderImageChanged;
-                placeholder.ImageCleared += OnPlaceholderImageCleared;
-
-                _placeholders[fpType] = placeholder;
-                fpLayout.Controls.Add(placeholder, col, row);
-            }
-
-            container.Controls.Add(fpLayout);
-            container.Controls.Add(deviceBar);
-            container.Controls.Add(divider);
-            container.Controls.Add(sectionLabel);
-
-            RefreshDeviceList();
-
-            return container;
+            return tlp;
         }
 
-        private Panel BuildDeviceSelector()
+        private Control BuildBarCodeRow()
         {
-            var bar = new Panel
+            var tlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
                 Height = 36,
-                Padding = new Padding(0, 4, 0, 4)
+                ColumnCount = 4,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
             };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var lblDevice = new Label
-            {
-                Text = "Scanner:",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = FieldLabelColor,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Dock = DockStyle.Left
-            };
-            lblDevice.AccessibleName = "Scanner device label";
+            tlp.Controls.Add(new Panel(), 0, 0);
+            tlp.Controls.Add(MakeLabel("Bar Code Nr"), 1, 0);
+            tlp.Controls.Add(MakeField("BarCodeNr"), 2, 0);
 
-            _cmbDevice = new ComboBox
-            {
-                Dock = DockStyle.Fill,
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = new Font("Segoe UI", 9F)
-            };
-            _cmbDevice.AccessibleName = "Select fingerprint scanner";
+            var classBox5 = MakeSmallBox("ClassBox5");
+            tlp.Controls.Add(classBox5, 3, 0);
 
-            _btnRefreshDevices = new Button
-            {
-                Text = "Refresh",
-                Dock = DockStyle.Right,
-                Width = 80,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0, 120, 215),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            _btnRefreshDevices.FlatAppearance.BorderSize = 0;
-            _btnRefreshDevices.AccessibleName = "Refresh scanner list";
-            _btnRefreshDevices.Click += (s, e) => RefreshDeviceList();
-
-            bar.Controls.Add(_cmbDevice);
-            bar.Controls.Add(_btnRefreshDevices);
-            bar.Controls.Add(lblDevice);
-
-            return bar;
+            return tlp;
         }
 
-        private void RefreshDeviceList()
+        private Control BuildAddressRow()
         {
-            _cmbDevice.Items.Clear();
-            _deviceList = new List<FingerprintDeviceInfo>();
-
-            if (_fingerprintService == null)
+            var tlp = new TableLayoutPanel
             {
-                _cmbDevice.Items.Add("Fingerprint service not available");
-                _cmbDevice.SelectedIndex = 0;
-                ShowToast("Fingerprint service failed to initialize. Reconnect the reader and restart.", isError: true);
-                return;
+                Dock = DockStyle.Top,
+                Height = 40,
+                ColumnCount = 6,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+            };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 65));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            tlp.Controls.Add(MakeLabel("Address"), 0, 0);
+            tlp.Controls.Add(MakeField("Address"), 1, 0);
+            tlp.Controls.Add(MakeLabel("Date of Birth"), 2, 0);
+            tlp.Controls.Add(MakeField("DateOfBirth"), 3, 0);
+            tlp.Controls.Add(MakeLabel("Sex"), 4, 0);
+            tlp.Controls.Add(MakeField("Sex"), 5, 0);
+
+            return tlp;
+        }
+
+        private Control BuildDetailsRow()
+        {
+            var tlp = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 40,
+                ColumnCount = 6,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+            };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            tlp.Controls.Add(MakeLabel("Place of Birth"), 0, 0);
+            tlp.Controls.Add(MakeField("PlaceOfBirth"), 1, 0);
+            tlp.Controls.Add(MakeLabel("Citizenship"), 2, 0);
+            tlp.Controls.Add(MakeField("Citizenship"), 3, 0);
+            tlp.Controls.Add(MakeLabel("Occupation"), 4, 0);
+            tlp.Controls.Add(MakeField("Occupation"), 5, 0);
+
+            return tlp;
+        }
+
+        private Control BuildAfisRow()
+        {
+            var tlp = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 40,
+                ColumnCount = 8,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+            };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            tlp.Controls.Add(MakeLabel("Build"), 0, 0);
+            tlp.Controls.Add(MakeField("Build"), 1, 0);
+            tlp.Controls.Add(MakeLabel("Blood Type"), 2, 0);
+            tlp.Controls.Add(MakeField("BloodType"), 3, 0);
+            tlp.Controls.Add(MakeLabel("FPC"), 4, 0);
+            tlp.Controls.Add(MakeField("Fpc"), 5, 0);
+            tlp.Controls.Add(MakeLabel("REF"), 6, 0);
+            tlp.Controls.Add(MakeField("Ref"), 7, 0);
+
+            return tlp;
+        }
+
+        private Control BuildMugshotSection()
+        {
+            int pw = Constants.Form.MugshotWidth;
+            int ph = Constants.Form.MugshotHeight;
+            int spacing = 8;
+
+            var tlp = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = ph + 40,
+                ColumnCount = 4,
+                RowCount = 2,
+                Padding = new Padding(0, 8, 0, 8)
+            };
+            for (int c = 0; c < 4; c++)
+                tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Absolute, ph + spacing));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Absolute, 20));
+
+            var types = ShotTypeExtensions.AllTypes;
+            for (int i = 0; i < types.Length; i++)
+            {
+                var shotType = types[i];
+
+                var pb = new PictureBox
+                {
+                    Width = pw,
+                    Height = ph,
+                    SizeMode = PictureBoxSizeMode.Zoom,
+                    BackColor = Color.FromArgb(245, 245, 245),
+                    BorderStyle = BorderStyle.None,
+                    Cursor = Cursors.Hand,
+                    Anchor = AnchorStyles.Top,
+                    Tag = shotType,
+                    Margin = new Padding(spacing / 2)
+                };
+                pb.Paint += MugshotPlaceholder_Paint;
+                pb.Click += MugshotPlaceholder_Click;
+
+                _mugshotBoxes[shotType] = pb;
+
+                var wrapper = new Panel { Dock = DockStyle.Fill };
+                wrapper.Controls.Add(pb);
+                wrapper.Resize += (s, e) =>
+                {
+                    pb.Left = Math.Max(0, (wrapper.ClientSize.Width - pw) / 2);
+                };
+
+                tlp.Controls.Add(wrapper, i, 0);
+
+                var lbl = new Label
+                {
+                    Text = shotType.ToDisplayName(),
+                    Font = LabelFont,
+                    ForeColor = Color.DimGray,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Dock = DockStyle.Fill
+                };
+                tlp.Controls.Add(lbl, i, 1);
             }
 
+            return tlp;
+        }
+
+        public void SetMugshotImage(ShotType type, Bitmap image)
+        {
+            if (!_mugshotBoxes.ContainsKey(type)) return;
+            var pb = _mugshotBoxes[type];
+            pb.Image?.Dispose();
+            pb.Image = image != null ? (Bitmap)image.Clone() : null;
+            pb.ImageLocation = null;
+            pb.Invalidate();
+        }
+
+        private string GetMugshotPath(ShotType type)
+        {
+            if (_mugshotBoxes.ContainsKey(type))
+                return _mugshotBoxes[type].ImageLocation;
+            return null;
+        }
+
+        private void LoadMugshotFromPath(ShotType type, string path)
+        {
+            if (string.IsNullOrEmpty(path) || !_mugshotBoxes.ContainsKey(type)) return;
             try
             {
-                _deviceList = _fingerprintService.ListDevices() ?? new List<FingerprintDeviceInfo>();
+                var pb = _mugshotBoxes[type];
+                pb.Image?.Dispose();
+                pb.Image = Image.FromFile(path);
+                pb.ImageLocation = path;
+                pb.Invalidate();
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[PersonalInfoPanel] Failed to list devices: {ex}");
-                _deviceList = new List<FingerprintDeviceInfo>();
-            }
+            catch { }
+        }
 
-            foreach (var dev in _deviceList)
-                _cmbDevice.Items.Add(dev.Name + " (" + dev.DeviceId + ")");
+        private void MugshotPlaceholder_Paint(object sender, PaintEventArgs e)
+        {
+            var pb = (PictureBox)sender;
+            if (pb.Image != null) return;
 
-            if (_deviceList.Count > 0)
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            using (var dashPen = new Pen(Color.Gray, 2) { DashStyle = DashStyle.Dash })
+                g.DrawRectangle(dashPen, 1, 1, pb.Width - 3, pb.Height - 3);
+
+            var textRect = new Rectangle(10, pb.Height / 2 - 20, pb.Width - 20, 40);
+            TextRenderer.DrawText(g, Constants.Form.MugshotPlaceholderText,
+                LabelFont, textRect, Color.Gray,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        }
+
+        private void MugshotPlaceholder_Click(object sender, EventArgs e)
+        {
+            var pb = (PictureBox)sender;
+            using (var ofd = new OpenFileDialog())
             {
-                _cmbDevice.SelectedIndex = 0;
-                ShowToast("Fingerprint scanner detected.", isError: false);
-            }
-            else
-            {
-                _cmbDevice.Items.Add("No fingerprint readers detected");
-                _cmbDevice.SelectedIndex = 0;
-                ShowToast("No fingerprint reader detected. Connect the U.are.U 4500 and click Refresh.", isError: true);
+                ofd.Filter = Constants.Form.ImageFilter;
+                ofd.Title = "Select Photo";
+
+                if (ofd.ShowDialog() == DialogResult.OK)
+                {
+                    try
+                    {
+                        pb.Image?.Dispose();
+                        pb.Image = Image.FromFile(ofd.FileName);
+                        pb.ImageLocation = ofd.FileName;
+                        pb.Invalidate();
+                    }
+                    catch (Exception ex)
+                    {
+                        ShowToast("Failed to load image: " + ex.Message, true);
+                    }
+                }
             }
         }
 
-        private string GetSelectedDeviceId()
+        private Control BuildBottomStub()
         {
-            if (_cmbDevice.SelectedIndex >= 0 && _cmbDevice.SelectedIndex < _deviceList.Count)
-                return _deviceList[_cmbDevice.SelectedIndex].DeviceId;
+            var border = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 3,
+                BackColor = Color.Black,
+                Margin = new Padding(0, 8, 0, 0)
+            };
 
-            return null;
+            var stubContainer = new Panel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(0, 4, 0, 0)
+            };
+
+            var row1 = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                Height = 36,
+                ColumnCount = 6,
+                RowCount = 1,
+                CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+            };
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 95));
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70));
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 105));
+            row1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            row1.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            row1.Controls.Add(MakeLabel("Police Station"), 0, 0);
+            row1.Controls.Add(MakeField("PoliceStation"), 1, 0);
+            row1.Controls.Add(MakeLabel("Arrest Nr."), 2, 0);
+            row1.Controls.Add(MakeField("ArrestNr"), 3, 0);
+            row1.Controls.Add(MakeLabel("Barcode Number"), 4, 0);
+            row1.Controls.Add(MakeField("BarcodeNumber"), 5, 0);
+
+            var wrapper = new Panel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
+            };
+            wrapper.Controls.Add(row1);
+            wrapper.Controls.Add(border);
+
+            return wrapper;
         }
 
         private Control BuildToastLabel()
@@ -414,10 +583,11 @@ namespace PNP_Mugshot.UI
             {
                 Dock = DockStyle.Top,
                 Height = 28,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Font = new Font(Constants.Form.FontFamily, 9f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Visible = false,
-                AutoSize = false
+                AutoSize = false,
+                Margin = new Padding(0, 4, 0, 0)
             };
             return _lblToast;
         }
@@ -432,199 +602,139 @@ namespace PNP_Mugshot.UI
                 Padding = new Padding(0, 6, 0, 6)
             };
 
-            _btnSave = new Button
-            {
-                Text = "SAVE",
-                Size = new Size(100, 38),
-                BackColor = Color.ForestGreen,
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            _btnSave.FlatAppearance.BorderSize = 0;
-            _btnSave.AccessibleName = "Save personal information";
-            _btnSave.Click += BtnSave_Click;
+            panel.Controls.Add(MakeButton("SAVE", Color.ForestGreen, BtnSave_Click));
+            panel.Controls.Add(MakeButton("CLEAR", Color.Gray, BtnClear_Click));
+            panel.Controls.Add(MakeButton("EXPORT PDF", Constants.Form.ButtonBackground, (s, e) => ExportPdfRequested?.Invoke(this, EventArgs.Empty)));
+            panel.Controls.Add(MakeButton("EXPORT DOCX", Constants.Form.ButtonBackground, (s, e) => ExportDocxRequested?.Invoke(this, EventArgs.Empty)));
+            panel.Controls.Add(MakeButton("PRINT", Constants.Form.ButtonBackground, (s, e) => PrintRequested?.Invoke(this, EventArgs.Empty)));
 
-            _btnClear = new Button
-            {
-                Text = "CLEAR",
-                Size = new Size(100, 38),
-                BackColor = Color.Gray,
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-                Cursor = Cursors.Hand,
-                Margin = new Padding(8, 0, 0, 0)
-            };
-            _btnClear.FlatAppearance.BorderSize = 0;
-            _btnClear.AccessibleName = "Clear all fields";
-            _btnClear.Click += BtnClear_Click;
-
-            panel.Controls.Add(_btnSave);
-            panel.Controls.Add(_btnClear);
             return panel;
         }
 
-        private async void OnPlaceholderScanRequested(object sender, EventArgs e)
+        private Button MakeButton(string text, Color backColor, EventHandler onClick)
         {
-            var placeholder = (FingerprintPlaceholderControl)sender;
-            var fpType = placeholder.FingerprintSlot;
-
-            if (!CanStartScan())
+            var btn = new Button
             {
-                placeholder.State = FingerprintState.Error;
-                ShowToast("No fingerprint reader detected. Connect the U.are.U 4500 and click Refresh.", isError: true);
-                return;
-            }
-
-            placeholder.State = FingerprintState.Ready;
-
-            string deviceId = GetSelectedDeviceId();
-            if (string.IsNullOrEmpty(deviceId))
-            {
-                ShowToast("No fingerprint scanner selected. Click Refresh to detect devices.", isError: true);
-                placeholder.State = FingerprintState.Error;
-                return;
-            }
-
-            placeholder.State = FingerprintState.Scanning;
-
-            try
-            {
-                var result = await _fingerprintService.StartScanAsync(deviceId);
-
-                if (result?.Image != null)
-                {
-                    placeholder.SetImage(result.Image);
-                    _fingerprintSession.SetImage(fpType, (Bitmap)result.Image.Clone(),
-                        result.ImageBase64, result.Metadata);
-                    ShowToast(fpType.ToDisplayName() + " captured successfully.", isError: false);
-                }
-                else
-                {
-                    placeholder.State = FingerprintState.Error;
-                    ShowToast("Scan returned no image. Try again.", isError: true);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                placeholder.State = FingerprintState.Idle;
-                Debug.WriteLine($"[PersonalInfoPanel] Scan cancelled for {fpType}");
-            }
-            catch (Exception ex)
-            {
-                placeholder.State = FingerprintState.Error;
-                ShowToast(BuildScanErrorMessage(ex), isError: true);
-                Debug.WriteLine($"[PersonalInfoPanel] Scan error for {fpType}: {ex}");
-            }
+                Text = text,
+                Size = new Size(110, 36),
+                BackColor = backColor,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(Constants.Form.FontFamily, 9f, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(4, 0, 4, 0)
+            };
+            btn.FlatAppearance.BorderSize = 0;
+            btn.Click += onClick;
+            return btn;
         }
 
-        private bool CanStartScan()
+        private Label MakeLabel(string text)
         {
-            return _fingerprintService != null
-                && _deviceList.Count > 0
-                && _cmbDevice.SelectedIndex >= 0;
+            return new Label
+            {
+                Text = text,
+                Dock = DockStyle.Fill,
+                Font = LabelFont,
+                ForeColor = Color.Black,
+                TextAlign = ContentAlignment.MiddleRight,
+                Padding = new Padding(2, 0, 4, 0),
+                BackColor = Constants.Form.HeaderBackground
+            };
         }
 
-        private string BuildScanErrorMessage(Exception ex)
+        private Label MakeHeaderLabel(string text, ContentAlignment align)
         {
-            if (ex is TimeoutException)
-                return "Scan timed out. Place finger firmly on the reader and retry.";
-            if (ex is InvalidOperationException)
-                return ex.Message;
-            return "Fingerprint scan failed: " + ex.Message;
+            return new Label
+            {
+                Text = text,
+                Dock = DockStyle.Fill,
+                Font = TitleFont,
+                ForeColor = Color.Black,
+                TextAlign = align,
+                BackColor = Constants.Form.HeaderBackground
+            };
         }
 
-        private void OnPlaceholderImageChanged(object sender, Bitmap image)
+        private TextBox MakeField(string key)
         {
-            var placeholder = (FingerprintPlaceholderControl)sender;
-            var fpType = placeholder.FingerprintSlot;
-
-            if (image != null)
-                _fingerprintSession.SetImage(fpType, (Bitmap)image.Clone());
+            var txt = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Font = FieldFont,
+                BorderStyle = BorderStyle.None,
+                BackColor = Constants.Form.FieldBackground
+            };
+            _fields[key] = txt;
+            return txt;
         }
 
-        private void OnPlaceholderImageCleared(object sender, EventArgs e)
+        private TextBox MakeSmallBox(string key)
         {
-            var placeholder = (FingerprintPlaceholderControl)sender;
-            _fingerprintSession.ClearImage(placeholder.FingerprintSlot);
+            var txt = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Font = FieldFont,
+                MaxLength = 1,
+                TextAlign = HorizontalAlignment.Center,
+                BorderStyle = BorderStyle.None,
+                BackColor = Constants.Form.FieldBackground
+            };
+            _fields[key] = txt;
+            return txt;
         }
 
         private void BtnSave_Click(object sender, EventArgs e)
         {
-            var personInfo = CollectPersonInfo();
+            var personInfo = GetPersonInfo();
 
             if (string.IsNullOrWhiteSpace(personInfo.LastName) && string.IsNullOrWhiteSpace(personInfo.FirstName))
             {
-                ShowToast("At least Last Name or First Name is required.", isError: true);
+                ShowToast("At least Last Name or First Name is required.", true);
                 return;
             }
 
             try
             {
-                string name = BuildSaveName(personInfo);
                 _storageService.EnsureBaseDirectoryExists(_storagePath);
-                string savedFolder = _storageService.SavePersonalInfo(personInfo, _fingerprintSession, _storagePath);
-
-                _fingerprintSession.MarkAllSaved();
-                foreach (var kvp in _placeholders)
-                {
-                    if (_fingerprintSession.HasImage(kvp.Key))
-                        kvp.Value.State = FingerprintState.Saved;
-                }
-
-                ShowToast("Saved to: " + savedFolder, isError: false);
+                string savedFolder = _storageService.SavePersonalInfo(personInfo, null, _storagePath);
+                ShowToast("Saved to: " + savedFolder, false);
             }
             catch (Exception ex)
             {
-                ShowToast("Save failed: " + ex.Message, isError: true);
-                Debug.WriteLine($"[PersonalInfoPanel] Save error: {ex}");
+                ShowToast("Save failed: " + ex.Message, true);
             }
         }
 
         private void BtnClear_Click(object sender, EventArgs e)
         {
             foreach (var kvp in _fields)
-                kvp.Value.Text = string.Empty;
-
-            foreach (var kvp in _placeholders)
-                kvp.Value.ClearImage();
-
-            _fingerprintSession.ClearAll();
-            ShowToast("All fields cleared.", isError: false);
-        }
-
-        private PersonInfo CollectPersonInfo()
-        {
-            return new PersonInfo
             {
-                PnpControlNumber = GetField("PnpControlNumber"),
-                Classification = GetField("Classification"),
-                LastName = GetField("LastName"),
-                FirstName = GetField("FirstName"),
-                MiddleName = GetField("MiddleName"),
-                NickName = GetField("NickName"),
-                BarCodeNr = GetField("BarCodeNr"),
-                Address = GetField("Address"),
-                DateOfBirth = ParseDate(GetField("DateOfBirth")),
-                Sex = GetField("Sex"),
-                PlaceOfBirth = GetField("PlaceOfBirth"),
-                Citizenship = GetField("Citizenship"),
-                Occupation = GetField("Occupation"),
-                Fpc = GetField("Fpc"),
-                Build = GetField("Build"),
-                BloodType = GetField("BloodType"),
-                Ref = GetField("Ref"),
-                PoliceStation = GetField("PoliceStation"),
-                ArrestNr = GetField("ArrestNr"),
-                BarcodeNumber = GetField("BarcodeNumber")
-            };
+                if (kvp.Value is TextBox tb) tb.Text = string.Empty;
+            }
+
+            foreach (var kvpMug in _mugshotBoxes)
+            {
+                kvpMug.Value.Image?.Dispose();
+                kvpMug.Value.Image = null;
+                kvpMug.Value.ImageLocation = null;
+                kvpMug.Value.Invalidate();
+            }
+
+            ShowToast("All fields cleared.", false);
         }
 
-        private string GetField(string key)
+        private string GetFieldText(string key)
         {
-            return _fields.ContainsKey(key) ? _fields[key].Text.Trim() : string.Empty;
+            if (_fields.ContainsKey(key) && _fields[key] is TextBox tb)
+                return tb.Text.Trim();
+            return string.Empty;
+        }
+
+        private void SetFieldText(string key, string value)
+        {
+            if (_fields.ContainsKey(key) && _fields[key] is TextBox tb)
+                tb.Text = value ?? string.Empty;
         }
 
         private static DateTime? ParseDate(string text)
@@ -634,17 +744,9 @@ namespace PNP_Mugshot.UI
             return null;
         }
 
-        private static string BuildSaveName(PersonInfo info)
+        public void ShowToast(string message, bool isError)
         {
-            string name = (info.LastName + " " + info.FirstName).Trim();
-            return string.IsNullOrEmpty(name) ? "Unknown" : name;
-        }
-
-        private void ShowToast(string message, bool isError)
-        {
-            if (_lblToast == null || _toastTimer == null)
-                return;
-
+            if (_lblToast == null || _toastTimer == null) return;
             _toastTimer.Stop();
             _lblToast.Text = message;
             _lblToast.ForeColor = Color.White;
@@ -659,7 +761,8 @@ namespace PNP_Mugshot.UI
             {
                 _toastTimer?.Stop();
                 _toastTimer?.Dispose();
-                _fingerprintSession?.ClearAll();
+                foreach (var kvp in _mugshotBoxes)
+                    kvp.Value.Image?.Dispose();
             }
             base.Dispose(disposing);
         }

@@ -6,6 +6,11 @@ namespace PNP_Mugshot.Models
     {
         public string PnpControlNumber { get; set; }
         public string Classification { get; set; }
+        public string ClassBox1 { get; set; }
+        public string ClassBox2 { get; set; }
+        public string ClassBox3 { get; set; }
+        public string ClassBox4 { get; set; }
+        public string ClassBox5 { get; set; }
         public string LastName { get; set; }
         public string FirstName { get; set; }
         public string MiddleName { get; set; }
@@ -24,5 +29,9 @@ namespace PNP_Mugshot.Models
         public string PoliceStation { get; set; }
         public string ArrestNr { get; set; }
         public string BarcodeNumber { get; set; }
+        public string MugshotFrontPath { get; set; }
+        public string MugshotSideLeftPath { get; set; }
+        public string MugshotSideRightPath { get; set; }
+        public string MugshotWholeBodyPath { get; set; }
     }
 }

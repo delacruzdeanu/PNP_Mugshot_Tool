@@ -16,6 +16,7 @@ namespace PNP_Mugshot
         private readonly CaptureSession _session = new CaptureSession();
         private IFingerprintService _fingerprintService;
         private PersonalInfoPanel _personalInfoPanel;
+        private ArrestDetailsPanel _arrestDetailsPanel;
 
         private ShotType _currentShotType = ShotType.Front;
         private string _storagePath;
@@ -51,6 +52,7 @@ namespace PNP_Mugshot
             SetActiveTab(btnTabDashboard, panelCenter, panelRight);
 
             InitializePersonalInfoPanel();
+            InitializeArrestDetailsPanel();
             InitializeCameraService();
             SetCurrentShotType(ShotType.Front);
             HighlightActiveBox();
@@ -61,13 +63,31 @@ namespace PNP_Mugshot
             _fingerprintService = CreateFingerprintService();
             string personalInfoPath = Constants.DefaultPersonalInfoPath;
 
-            _personalInfoPanel = new PersonalInfoPanel(
-                _fingerprintService, _storageService, personalInfoPath)
+            _personalInfoPanel = new PersonalInfoPanel(_storageService, personalInfoPath)
             {
                 Dock = DockStyle.Fill
             };
 
+            _personalInfoPanel.ExportPdfRequested += OnExportPdfRequested;
+            _personalInfoPanel.ExportDocxRequested += OnExportDocxRequested;
+            _personalInfoPanel.PrintRequested += OnPrintRequested;
+
             panelPersonalInfo.Controls.Add(_personalInfoPanel);
+        }
+
+        private void InitializeArrestDetailsPanel()
+        {
+            _arrestDetailsPanel = new ArrestDetailsPanel
+            {
+                Dock = DockStyle.Fill
+            };
+
+            _arrestDetailsPanel.ExportPdfRequested += OnExportPdfRequested;
+            _arrestDetailsPanel.ExportDocxRequested += OnExportDocxRequested;
+            _arrestDetailsPanel.PrintRequested += OnPrintRequested;
+
+            panelArrestDetails.Controls.Clear();
+            panelArrestDetails.Controls.Add(_arrestDetailsPanel);
         }
 
         private IFingerprintService CreateFingerprintService()
@@ -219,6 +239,7 @@ namespace PNP_Mugshot
             _session.SetImage(slot, (Bitmap)image.Clone());
             UpdatePlaceholderDisplay(slot);
             HighlightActiveBox();
+            _personalInfoPanel?.SetMugshotImage(slot, image);
         }
 
         private void AdvanceToNextSlot()
@@ -427,6 +448,116 @@ namespace PNP_Mugshot
 
             foreach (var btn in _tabButtons)
                 btn.BackColor = (btn == activeBtn) ? Constants.UI.TabActive : Constants.UI.TabDefault;
+        }
+
+        // ===================== Export / Print =====================
+
+        private void OnExportPdfRequested(object sender, EventArgs e)
+        {
+            var personInfo = _personalInfoPanel.GetPersonInfo();
+            var arrestInfo = _arrestDetailsPanel.GetArrestInfo();
+
+            var errors = Services.FormValidator.Validate(personInfo);
+            if (errors.Count > 0)
+            {
+                _personalInfoPanel.HighlightFields(GetFieldNames(errors));
+                _personalInfoPanel.ShowToast("Please fill required fields before exporting.", true);
+                return;
+            }
+            _personalInfoPanel.ClearHighlights();
+
+            using (var sfd = new SaveFileDialog())
+            {
+                sfd.Filter = Constants.Form.PdfFilter;
+                sfd.FileName = BuildExportFilename(personInfo, ".pdf");
+                if (sfd.ShowDialog() == DialogResult.OK)
+                {
+                    try
+                    {
+                        Services.PdfExporter.Export(personInfo, arrestInfo, sfd.FileName);
+                        MessageBox.Show("PDF saved to:\n" + sfd.FileName, "Export Complete",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("PDF export failed: " + ex.Message, "Export Error",
+                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+        }
+
+        private void OnExportDocxRequested(object sender, EventArgs e)
+        {
+            var personInfo = _personalInfoPanel.GetPersonInfo();
+            var arrestInfo = _arrestDetailsPanel.GetArrestInfo();
+
+            var errors = Services.FormValidator.Validate(personInfo);
+            if (errors.Count > 0)
+            {
+                _personalInfoPanel.HighlightFields(GetFieldNames(errors));
+                _personalInfoPanel.ShowToast("Please fill required fields before exporting.", true);
+                return;
+            }
+            _personalInfoPanel.ClearHighlights();
+
+            using (var sfd = new SaveFileDialog())
+            {
+                sfd.Filter = Constants.Form.DocxFilter;
+                sfd.FileName = BuildExportFilename(personInfo, ".docx");
+                if (sfd.ShowDialog() == DialogResult.OK)
+                {
+                    try
+                    {
+                        Services.DocxExporter.Export(personInfo, arrestInfo, sfd.FileName);
+                        MessageBox.Show("DOCX saved to:\n" + sfd.FileName, "Export Complete",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("DOCX export failed: " + ex.Message, "Export Error",
+                            MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+        }
+
+        private void OnPrintRequested(object sender, EventArgs e)
+        {
+            var personInfo = _personalInfoPanel.GetPersonInfo();
+            var arrestInfo = _arrestDetailsPanel.GetArrestInfo();
+
+            var errors = Services.FormValidator.Validate(personInfo);
+            if (errors.Count > 0)
+            {
+                _personalInfoPanel.HighlightFields(GetFieldNames(errors));
+                _personalInfoPanel.ShowToast("Please fill required fields before printing.", true);
+                return;
+            }
+            _personalInfoPanel.ClearHighlights();
+
+            try
+            {
+                Services.FormPrinter.Print(personInfo, arrestInfo);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Print failed: " + ex.Message, "Print Error",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static string BuildExportFilename(PersonInfo info, string extension)
+        {
+            string name = ((info.LastName ?? "") + "_" + (info.FirstName ?? "")).Trim('_');
+            if (string.IsNullOrEmpty(name)) name = "FGF_Form";
+            return name + extension;
+        }
+
+        private static IEnumerable<string> GetFieldNames(List<Services.ValidationError> errors)
+        {
+            foreach (var err in errors)
+                yield return err.FieldName;
         }
 
         // ===================== Form Lifecycle =====================

@@ -56,5 +56,43 @@ namespace PNP_Mugshot
                 public const string SaveErrorTitle = "Save Error";
             }
         }
+
+        public static class Form
+        {
+            public const string FontFamily = "Arial";
+            public const float LabelFontSize = 8f;
+            public const float FieldFontSize = 9f;
+            public const float HeaderFontSize = 10f;
+            public const float TitleFontSize = 12f;
+            public const int CellBorderWidth = 1;
+            public const int SectionPadding = 4;
+            public const int FieldHeight = 22;
+            public const int LabelHeight = 16;
+            public const int MugshotWidth = 192;
+            public const int MugshotHeight = 288;
+
+            public static readonly Color CellBorderColor = Color.Black;
+            public static readonly Color FieldBackground = Color.White;
+            public static readonly Color HeaderBackground = Color.FromArgb(240, 240, 240);
+            public static readonly Color FormBackground = Color.White;
+            public static readonly Color ValidationErrorBorder = Color.Red;
+            public static readonly Color ButtonBackground = Color.FromArgb(20, 30, 80);
+            public static readonly Color ButtonForeground = Color.White;
+
+            public const string ImageFilter = "Image Files|*.png;*.jpg;*.jpeg;*.bmp|All Files|*.*";
+            public const string PdfFilter = "PDF Files|*.pdf";
+            public const string DocxFilter = "Word Documents|*.docx";
+            public const string MugshotPlaceholderText = "Click to Upload Photo";
+
+            public const string Page1Title = "C1";
+            public const string Page2Title = "FGF - NHQ - FPID - 2A";
+            public const string Page2Revised = "Revised: April 6, 2022";
+            public const string Page2Important = "IMPORTANT: (Type or print all information)";
+            public const string RepublicHeader = "Republic of the Philippines";
+            public const string NpcHeader = "NATIONAL POLICE COMMISSION";
+            public const string PnpHeader = "PHILIPPINE NATIONAL POLICE";
+            public const string ForensicHeader = "FORENSIC GROUP";
+            public const string CampHeader = "Camp BGen Rafael T Crame, Quezon City";
+        }
     }
 }
