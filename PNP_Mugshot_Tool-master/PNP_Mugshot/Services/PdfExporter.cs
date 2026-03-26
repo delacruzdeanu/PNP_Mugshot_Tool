@@ -1,4 +1,6 @@
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
@@ -48,6 +50,7 @@ namespace PNP_Mugshot.Services
             page.Height = PageHeight;
             var gfx = XGraphics.FromPdfPage(page);
 
+            DrawWatermark(gfx, PageWidth, PageHeight);
             DrawPage1Content(gfx, fd);
         }
 
@@ -190,6 +193,7 @@ namespace PNP_Mugshot.Services
             page.Height = PageHeight;
             var gfx = XGraphics.FromPdfPage(page);
 
+            DrawWatermark(gfx, PageWidth, PageHeight);
             DrawPage2Content(gfx, fd);
         }
 
@@ -337,6 +341,47 @@ namespace PNP_Mugshot.Services
 
             y += 4;
             DrawLabeledField(gfx, x, y, contentWidth, CellHeight, "Remarks", a?.Remarks);
+        }
+
+        private static void DrawWatermark(XGraphics gfx, double pageWidth, double pageHeight)
+        {
+            if (!Constants.Watermark.Enabled) return;
+
+            string path = Constants.Watermark.FilePath;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+            try
+            {
+                using (var original = Image.FromFile(path))
+                using (var transparent = new Bitmap(original.Width, original.Height, PixelFormat.Format32bppArgb))
+                {
+                    using (var g = Graphics.FromImage(transparent))
+                    {
+                        var matrix = new ColorMatrix { Matrix33 = Constants.Watermark.Opacity };
+                        var attributes = new ImageAttributes();
+                        attributes.SetColorMatrix(matrix, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+
+                        g.DrawImage(original,
+                            new Rectangle(0, 0, original.Width, original.Height),
+                            0, 0, original.Width, original.Height,
+                            GraphicsUnit.Pixel, attributes);
+                    }
+
+                    using (var ms = new MemoryStream())
+                    {
+                        transparent.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                        ms.Position = 0;
+                        using (var xImg = XImage.FromStream(ms))
+                        {
+                            gfx.DrawImage(xImg, 0, 0, pageWidth, pageHeight);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[PdfExporter] Watermark failed: " + ex.Message);
+            }
         }
 
         private static bool TryDrawImageFromBytes(XGraphics gfx, byte[] bytes, double x, double y, double w, double h)

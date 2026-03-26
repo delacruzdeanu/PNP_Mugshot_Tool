@@ -106,5 +106,13 @@ namespace PNP_Mugshot
             public const string ForensicHeader = "FORENSIC GROUP";
             public const string CampHeader = "Camp BGen Rafael T Crame, Quezon City";
         }
+
+        public static class Watermark
+        {
+            public static string FilePath =
+                @"D:\Downloads\PNP_Mugshot_Tool-master\PNP_Mugshot_Tool-master\pnnp.png";
+            public static float Opacity = 0.20f;
+            public static bool Enabled = true;
+        }
     }
 }
