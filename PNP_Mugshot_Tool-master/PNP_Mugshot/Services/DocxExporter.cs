@@ -13,13 +13,16 @@ namespace PNP_Mugshot.Services
     public static class DocxExporter
     {
         private const string FontName = "Arial";
-        private const string FontSizeLabel = "16";  // half-points
+        private const string FontSizeLabel = "16";
         private const string FontSizeField = "18";
         private const string FontSizeHeader = "20";
         private const string FontSizeTitle = "24";
 
-        public static void Export(PersonInfo person, ArrestInfo arrest, string outputPath)
+        public static void Export(FormData formData, string outputPath)
         {
+            var person = formData.Person ?? new PersonInfo();
+            var arrest = formData.Arrest;
+
             using (var doc = WordprocessingDocument.Create(outputPath, WordprocessingDocumentType.Document))
             {
                 var mainPart = doc.AddMainDocumentPart();
@@ -31,15 +34,20 @@ namespace PNP_Mugshot.Services
                     new PageMargin { Top = 720, Bottom = 720, Left = 720, Right = 720 }
                 ));
 
-                AddPage1(body, person, mainPart);
+                AddPage1(body, person, formData, mainPart);
                 body.Append(new Paragraph(new Run(new Break { Type = BreakValues.Page })));
-                AddPage2(body, person, arrest, mainPart);
+                AddPage2(body, person, arrest, formData, mainPart);
             }
         }
 
-        private static void AddPage1(Body body, PersonInfo p, MainDocumentPart mainPart)
+        public static void Export(PersonInfo person, ArrestInfo arrest, string outputPath)
         {
-            // Header row: C1 | PNP Control Number | Classification
+            var formData = new FormData { Person = person, Arrest = arrest };
+            Export(formData, outputPath);
+        }
+
+        private static void AddPage1(Body body, PersonInfo p, FormData fd, MainDocumentPart mainPart)
+        {
             var headerTable = CreateTable(1, 3, new[] { 800, 5500, 3000 });
             SetCellText(headerTable, 0, 0, "C1", FontSizeTitle, true);
             SetCellText(headerTable, 0, 1, "PNP Control Number: " + (p.PnpControlNumber ?? ""), FontSizeField, false);
@@ -49,7 +57,6 @@ namespace PNP_Mugshot.Services
             SetCellText(headerTable, 0, 2, classText.Trim(), FontSizeLabel, true);
             body.Append(headerTable);
 
-            // Name row
             var nameTable = CreateTable(1, 4, new[] { 2400, 2400, 2200, 2300 });
             SetCellText(nameTable, 0, 0, "Last Name: " + (p.LastName ?? ""), FontSizeField, false);
             SetCellText(nameTable, 0, 1, "First Name: " + (p.FirstName ?? ""), FontSizeField, false);
@@ -57,27 +64,23 @@ namespace PNP_Mugshot.Services
             SetCellText(nameTable, 0, 3, "Nick Name: " + (p.NickName ?? ""), FontSizeField, false);
             body.Append(nameTable);
 
-            // Bar Code row
             var bcTable = CreateTable(1, 2, new[] { 4600, 4700 });
             SetCellText(bcTable, 0, 0, "", FontSizeField, false);
             SetCellText(bcTable, 0, 1, "Bar Code Nr: " + (p.BarCodeNr ?? ""), FontSizeField, false);
             body.Append(bcTable);
 
-            // Address / DOB / Sex
             var addrTable = CreateTable(1, 3, new[] { 4000, 3000, 2300 });
             SetCellText(addrTable, 0, 0, "Address: " + (p.Address ?? ""), FontSizeField, false);
             SetCellText(addrTable, 0, 1, "Date of Birth: " + (p.DateOfBirth?.ToString("MM/dd/yyyy") ?? ""), FontSizeField, false);
             SetCellText(addrTable, 0, 2, "Sex: " + (p.Sex ?? ""), FontSizeField, false);
             body.Append(addrTable);
 
-            // Place of Birth / Citizenship / Occupation
             var detailTable = CreateTable(1, 3, new[] { 3100, 3100, 3100 });
             SetCellText(detailTable, 0, 0, "Place of Birth: " + (p.PlaceOfBirth ?? ""), FontSizeField, false);
             SetCellText(detailTable, 0, 1, "Citizenship: " + (p.Citizenship ?? ""), FontSizeField, false);
             SetCellText(detailTable, 0, 2, "Occupation: " + (p.Occupation ?? ""), FontSizeField, false);
             body.Append(detailTable);
 
-            // Build / Blood Type / FPC / REF
             var afisTable = CreateTable(1, 4, new[] { 2400, 2400, 2200, 2300 });
             SetCellText(afisTable, 0, 0, "Build: " + (p.Build ?? ""), FontSizeField, false);
             SetCellText(afisTable, 0, 1, "Blood Type: " + (p.BloodType ?? ""), FontSizeField, false);
@@ -85,8 +88,9 @@ namespace PNP_Mugshot.Services
             SetCellText(afisTable, 0, 3, "REF: " + (p.Ref ?? ""), FontSizeField, false);
             body.Append(afisTable);
 
-            // Mugshot row — 4 passport-size images
             body.Append(new Paragraph());
+
+            byte[][] mugshotByteArrays = { fd.MugshotFrontBytes, fd.MugshotSideLeftBytes, fd.MugshotSideRightBytes, fd.MugshotWholeBodyBytes };
             string[] mugshotPaths = { p.MugshotFrontPath, p.MugshotSideLeftPath, p.MugshotSideRightPath, p.MugshotWholeBodyPath };
             string[] mugshotLabels = { "Front", "Side-Left", "Side-Right", "Whole Body" };
             long mugImgW = 1080000;
@@ -95,17 +99,27 @@ namespace PNP_Mugshot.Services
             var mugTable = CreateTable(2, 4, new[] { 2325, 2325, 2325, 2325 });
             for (int i = 0; i < 4; i++)
             {
-                if (!string.IsNullOrEmpty(mugshotPaths[i]) && File.Exists(mugshotPaths[i]))
+                bool inserted = false;
+
+                if (mugshotByteArrays[i] != null && mugshotByteArrays[i].Length > 0)
+                {
+                    inserted = AddImageBytesToCell(mugTable, 0, i, mainPart, mugshotByteArrays[i], mugImgW, mugImgH, i);
+                }
+
+                if (!inserted && !string.IsNullOrEmpty(mugshotPaths[i]) && File.Exists(mugshotPaths[i]))
+                {
                     AddImageToCell(mugTable, 0, i, mainPart, mugshotPaths[i], mugImgW, mugImgH, i);
-                else
-                    SetCellText(mugTable, 0, i, "[ Click to Upload ]", FontSizeLabel, false);
+                    inserted = true;
+                }
+
+                if (!inserted)
+                    SetCellText(mugTable, 0, i, "[ No Photo ]", FontSizeLabel, false);
 
                 SetCellText(mugTable, 1, i, mugshotLabels[i], FontSizeLabel, true);
             }
             body.Append(mugTable);
             body.Append(new Paragraph());
 
-            // Bottom stub separator
             var stubTable = CreateTable(1, 3, new[] { 3100, 3100, 3100 });
             SetCellText(stubTable, 0, 0, "Police Station: " + (p.PoliceStation ?? ""), FontSizeField, false);
             SetCellText(stubTable, 0, 1, "Arrest Nr.: " + (p.ArrestNr ?? ""), FontSizeField, false);
@@ -113,9 +127,8 @@ namespace PNP_Mugshot.Services
             body.Append(stubTable);
         }
 
-        private static void AddPage2(Body body, PersonInfo p, ArrestInfo a, MainDocumentPart mainPart)
+        private static void AddPage2(Body body, PersonInfo p, ArrestInfo a, FormData fd, MainDocumentPart mainPart)
         {
-            // Header
             body.Append(CreateParagraph(Constants.Form.Page2Title, FontSizeHeader, true));
             body.Append(CreateParagraph(Constants.Form.Page2Revised, FontSizeLabel, false));
             body.Append(CreateCenteredParagraph(Constants.Form.RepublicHeader, FontSizeLabel));
@@ -124,13 +137,11 @@ namespace PNP_Mugshot.Services
             body.Append(CreateCenteredParagraph(Constants.Form.ForensicHeader, FontSizeLabel));
             body.Append(CreateCenteredParagraph(Constants.Form.CampHeader, FontSizeLabel));
 
-            // PNP Control Nr / Date Taken
             var ctrlTable = CreateTable(1, 2, new[] { 4650, 4650 });
             SetCellText(ctrlTable, 0, 0, "PNP Control Nr.: " + (a?.PnpControlNr ?? ""), FontSizeField, false);
             SetCellText(ctrlTable, 0, 1, "Date Taken: " + (a?.DateTaken?.ToString("MM/dd/yyyy") ?? ""), FontSizeField, false);
             body.Append(ctrlTable);
 
-            // Left + Right body in a 2-column table
             var mainTable = CreateTable(1, 2, new[] { 4650, 4650 });
 
             string leftContent =
@@ -159,7 +170,16 @@ namespace PNP_Mugshot.Services
             SetCellMultilineText(mainTable, 0, 1, rightContent, FontSizeField);
             body.Append(mainTable);
 
-            // Criminal History
+            bool photoInserted = false;
+            if (fd.PassportPhotoBytes != null && fd.PassportPhotoBytes.Length > 0)
+            {
+                photoInserted = TryAddImageBytesToBody(body, mainPart, fd.PassportPhotoBytes, 800000, 1000000, 20);
+            }
+            if (!photoInserted && !string.IsNullOrEmpty(a?.PassportPhotoPath) && File.Exists(a.PassportPhotoPath))
+            {
+                AddImage(body, mainPart, a.PassportPhotoPath, 800000, 1000000);
+            }
+
             body.Append(new Paragraph());
             body.Append(CreateParagraph("CRIMINAL HISTORY", FontSizeHeader, true));
 
@@ -190,7 +210,6 @@ namespace PNP_Mugshot.Services
             }
             body.Append(histTable);
 
-            // Remarks
             body.Append(new Paragraph());
             body.Append(CreateParagraph("Remarks: " + (a?.Remarks ?? ""), FontSizeField, false));
         }
@@ -222,9 +241,11 @@ namespace PNP_Mugshot.Services
                 for (int c = 0; c < cols; c++)
                 {
                     var tc = new TableCell();
-                    tc.Append(new TableCellProperties(
-                        new TableCellWidth { Width = colWidths[c].ToString(), Type = TableWidthUnitValues.Dxa }
-                    ));
+                    var cellProps = new TableCellProperties(
+                        new TableCellWidth { Width = colWidths[c].ToString(), Type = TableWidthUnitValues.Dxa },
+                        new NoWrap { Val = OnOffOnlyValues.Off }
+                    );
+                    tc.Append(cellProps);
                     tc.Append(new Paragraph(new Run(new Text(""))));
                     tr.Append(tc);
                 }
@@ -331,31 +352,29 @@ namespace PNP_Mugshot.Services
                 imagePart.FeedData(fs);
 
             string relId = mainPart.GetIdOfPart(imagePart);
+            AppendInlineImageParagraph(body, relId, widthEmu, heightEmu, 1, "Mugshot");
+        }
 
-            var element = new Drawing(
-                new DW.Inline(
-                    new DW.Extent { Cx = widthEmu, Cy = heightEmu },
-                    new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 },
-                    new DW.DocProperties { Id = 1, Name = "Mugshot" },
-                    new DW.NonVisualGraphicFrameDrawingProperties(
-                        new A.GraphicFrameLocks { NoChangeAspect = true }),
-                    new A.Graphic(
-                        new A.GraphicData(
-                            new PIC.Picture(
-                                new PIC.NonVisualPictureProperties(
-                                    new PIC.NonVisualDrawingProperties { Id = 0, Name = "mugshot.png" },
-                                    new PIC.NonVisualPictureDrawingProperties()),
-                                new PIC.BlipFill(
-                                    new A.Blip { Embed = relId },
-                                    new A.Stretch(new A.FillRectangle())),
-                                new PIC.ShapeProperties(
-                                    new A.Transform2D(
-                                        new A.Offset { X = 0, Y = 0 },
-                                        new A.Extents { Cx = widthEmu, Cy = heightEmu }),
-                                    new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }))
-                        ) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" })
-                ) { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0 });
+        private static bool TryAddImageBytesToBody(Body body, MainDocumentPart mainPart, byte[] imageBytes, long widthEmu, long heightEmu, uint docPropId)
+        {
+            if (imageBytes == null || imageBytes.Length == 0) return false;
+            try
+            {
+                var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+                imagePart.FeedData(new MemoryStream(imageBytes));
+                string relId = mainPart.GetIdOfPart(imagePart);
+                AppendInlineImageParagraph(body, relId, widthEmu, heightEmu, docPropId, "PassportPhoto");
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
+        private static void AppendInlineImageParagraph(Body body, string relId, long widthEmu, long heightEmu, uint docPropId, string name)
+        {
+            var element = CreateInlineDrawing(relId, widthEmu, heightEmu, docPropId, name);
             var para = new Paragraph(new Run(element));
             para.ParagraphProperties = new ParagraphProperties(
                 new Justification { Val = JustificationValues.Center });
@@ -377,18 +396,59 @@ namespace PNP_Mugshot.Services
             string relId = mainPart.GetIdOfPart(imagePart);
             uint docPropId = (uint)(10 + imageIndex);
 
-            var element = new Drawing(
+            tc.RemoveAllChildren<Paragraph>();
+            var element = CreateInlineDrawing(relId, widthEmu, heightEmu, docPropId, "Mugshot" + imageIndex);
+            var para = new Paragraph(new Run(element));
+            para.ParagraphProperties = new ParagraphProperties(
+                new Justification { Val = JustificationValues.Center });
+            tc.Append(para);
+        }
+
+        private static bool AddImageBytesToCell(Table table, int row, int col,
+            MainDocumentPart mainPart, byte[] imageBytes, long widthEmu, long heightEmu, int imageIndex)
+        {
+            if (imageBytes == null || imageBytes.Length == 0) return false;
+
+            var tr = GetRow(table, row);
+            if (tr == null) return false;
+            var tc = GetCell(tr, col);
+            if (tc == null) return false;
+
+            try
+            {
+                var imagePart = mainPart.AddImagePart(ImagePartType.Png);
+                imagePart.FeedData(new MemoryStream(imageBytes));
+                string relId = mainPart.GetIdOfPart(imagePart);
+                uint docPropId = (uint)(10 + imageIndex);
+
+                tc.RemoveAllChildren<Paragraph>();
+                var element = CreateInlineDrawing(relId, widthEmu, heightEmu, docPropId, "Mugshot" + imageIndex);
+                var para = new Paragraph(new Run(element));
+                para.ParagraphProperties = new ParagraphProperties(
+                    new Justification { Val = JustificationValues.Center });
+                tc.Append(para);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static Drawing CreateInlineDrawing(string relId, long widthEmu, long heightEmu, uint docPropId, string name)
+        {
+            return new Drawing(
                 new DW.Inline(
                     new DW.Extent { Cx = widthEmu, Cy = heightEmu },
                     new DW.EffectExtent { LeftEdge = 0, TopEdge = 0, RightEdge = 0, BottomEdge = 0 },
-                    new DW.DocProperties { Id = docPropId, Name = "Mugshot" + imageIndex },
+                    new DW.DocProperties { Id = docPropId, Name = name },
                     new DW.NonVisualGraphicFrameDrawingProperties(
                         new A.GraphicFrameLocks { NoChangeAspect = true }),
                     new A.Graphic(
                         new A.GraphicData(
                             new PIC.Picture(
                                 new PIC.NonVisualPictureProperties(
-                                    new PIC.NonVisualDrawingProperties { Id = 0, Name = "mugshot" + imageIndex + ".png" },
+                                    new PIC.NonVisualDrawingProperties { Id = 0, Name = name + ".png" },
                                     new PIC.NonVisualPictureDrawingProperties()),
                                 new PIC.BlipFill(
                                     new A.Blip { Embed = relId },
@@ -400,12 +460,6 @@ namespace PNP_Mugshot.Services
                                     new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }))
                         ) { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" })
                 ) { DistanceFromTop = 0, DistanceFromBottom = 0, DistanceFromLeft = 0, DistanceFromRight = 0 });
-
-            tc.RemoveAllChildren<Paragraph>();
-            var para = new Paragraph(new Run(element));
-            para.ParagraphProperties = new ParagraphProperties(
-                new Justification { Val = JustificationValues.Center });
-            tc.Append(para);
         }
 
         private static string GetHistoryValue(CriminalHistoryEntry e, int rowIndex)

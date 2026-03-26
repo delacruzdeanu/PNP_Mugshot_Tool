@@ -57,6 +57,18 @@ namespace PNP_Mugshot
             }
         }
 
+        public static class FieldLimits
+        {
+            public const int NameField = 50;
+            public const int AddressField = 150;
+            public const int DateField = 20;
+            public const int CodeField = 30;
+            public const int GeneralField = 80;
+            public const int RemarksField = 500;
+        }
+
+        public const string ExportDisabledTooltip = "Please save the form first before exporting.";
+
         public static class Form
         {
             public const string FontFamily = "Arial";

@@ -81,6 +81,7 @@
     <Compile Include="Models\CaptureSession.cs" />
     <Compile Include="Models\PersonInfo.cs" />
     <Compile Include="Models\ArrestInfo.cs" />
+    <Compile Include="Models\FormData.cs" />
     <Compile Include="Models\FingerprintType.cs" />
     <Compile Include="Models\FingerprintData.cs" />
     <Compile Include="Models\FingerprintSession.cs" />
@@ -112,6 +113,9 @@
     </Compile>
     <Compile Include="UI\ArrestDetailsPanel.cs">
       <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UI\ExportPreviewForm.cs">
+      <SubType>Form</SubType>
     </Compile>
     <!-- Properties -->
     <Compile Include="Properties\AssemblyInfo.cs" />

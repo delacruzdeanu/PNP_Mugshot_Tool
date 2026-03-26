@@ -14,8 +14,7 @@ namespace PNP_Mugshot.UI
         private Label _lblToast;
         private Timer _toastTimer;
 
-        public event EventHandler ExportPdfRequested;
-        public event EventHandler ExportDocxRequested;
+        public event EventHandler ExportRequested;
         public event EventHandler PrintRequested;
 
         private static readonly Font LabelFont = new Font(Constants.Form.FontFamily, Constants.Form.LabelFontSize, FontStyle.Bold);
@@ -23,6 +22,30 @@ namespace PNP_Mugshot.UI
         private static readonly Font HeaderFont = new Font(Constants.Form.FontFamily, Constants.Form.HeaderFontSize, FontStyle.Bold);
         private static readonly Font TitleFont = new Font(Constants.Form.FontFamily, Constants.Form.TitleFontSize, FontStyle.Bold);
         private static readonly Font SmallFont = new Font(Constants.Form.FontFamily, 7f);
+
+        private static readonly Dictionary<string, int> FieldMaxLengths = new Dictionary<string, int>
+        {
+            { "PnpControlNr", Constants.FieldLimits.CodeField },
+            { "DateTaken", Constants.FieldLimits.DateField },
+            { "Region", Constants.FieldLimits.GeneralField },
+            { "Province", Constants.FieldLimits.GeneralField },
+            { "City", Constants.FieldLimits.GeneralField },
+            { "District", Constants.FieldLimits.GeneralField },
+            { "Barangay", Constants.FieldLimits.GeneralField },
+            { "PoliceStationNo", Constants.FieldLimits.GeneralField },
+            { "BusinessAddress", Constants.FieldLimits.AddressField },
+            { "SigPerson", Constants.FieldLimits.NameField },
+            { "SigOfficial", Constants.FieldLimits.NameField },
+            { "CourtDisposition", Constants.FieldLimits.GeneralField },
+            { "CaseNo", Constants.FieldLimits.CodeField },
+            { "ArrestNo", Constants.FieldLimits.CodeField },
+            { "ChargeOrOffense", Constants.FieldLimits.GeneralField },
+            { "PlaceOfArrest", Constants.FieldLimits.AddressField },
+            { "DateOfArrest", Constants.FieldLimits.DateField },
+            { "ArrestingOfficers", Constants.FieldLimits.GeneralField },
+            { "IdentifyingMarks", Constants.FieldLimits.GeneralField },
+            { "Remarks", Constants.FieldLimits.RemarksField }
+        };
 
         public ArrestDetailsPanel()
         {
@@ -73,6 +96,11 @@ namespace PNP_Mugshot.UI
             info.AlienNaturalized = CollectHistoryEntry("H3_");
 
             return info;
+        }
+
+        public byte[] GetPassportPhotoBytes()
+        {
+            return PersonalInfoPanel.ImageToBytes(_pbPhoto?.Image);
         }
 
         public void SetArrestInfo(ArrestInfo info)
@@ -594,7 +622,8 @@ namespace PNP_Mugshot.UI
                 Font = FieldFont,
                 Multiline = true,
                 ScrollBars = ScrollBars.Vertical,
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.FixedSingle,
+                MaxLength = Constants.FieldLimits.RemarksField
             };
             _fields["Remarks"] = txt;
 
@@ -629,8 +658,7 @@ namespace PNP_Mugshot.UI
                 Padding = new Padding(0, 6, 0, 6)
             };
 
-            panel.Controls.Add(MakeButton("EXPORT PDF", Constants.Form.ButtonBackground, (s, e) => ExportPdfRequested?.Invoke(this, EventArgs.Empty)));
-            panel.Controls.Add(MakeButton("EXPORT DOCX", Constants.Form.ButtonBackground, (s, e) => ExportDocxRequested?.Invoke(this, EventArgs.Empty)));
+            panel.Controls.Add(MakeButton("EXPORT", Constants.Form.ButtonBackground, (s, e) => ExportRequested?.Invoke(this, EventArgs.Empty)));
             panel.Controls.Add(MakeButton("PRINT", Constants.Form.ButtonBackground, (s, e) => PrintRequested?.Invoke(this, EventArgs.Empty)));
 
             return panel;
@@ -670,13 +698,20 @@ namespace PNP_Mugshot.UI
 
         private TextBox MakeField(string key)
         {
+            int maxLen = FieldMaxLengths.ContainsKey(key) ? FieldMaxLengths[key] : Constants.FieldLimits.GeneralField;
+
             var txt = new TextBox
             {
                 Dock = DockStyle.Fill,
                 Font = FieldFont,
                 BorderStyle = BorderStyle.None,
-                BackColor = Constants.Form.FieldBackground
+                BackColor = Constants.Form.FieldBackground,
+                MaxLength = maxLen
             };
+
+            var fieldTooltip = new ToolTip();
+            txt.TextChanged += (s, e) => fieldTooltip.SetToolTip(txt, txt.Text);
+
             _fields[key] = txt;
             return txt;
         }

@@ -8,7 +8,7 @@ namespace PNP_Mugshot.Services
 {
     public static class PdfExporter
     {
-        private const double PageWidth = 595;   // A4 points
+        private const double PageWidth = 595;
         private const double PageHeight = 842;
         private const double Margin = 36;
         private const double CellHeight = 20;
@@ -21,32 +21,43 @@ namespace PNP_Mugshot.Services
         private static readonly XFont SmallFont = new XFont("Arial", 7, XFontStyle.Regular);
         private static readonly XPen BorderPen = new XPen(XColors.Black, 0.5);
 
-        public static void Export(PersonInfo person, ArrestInfo arrest, string outputPath)
+        public static void Export(FormData formData, string outputPath)
         {
             using (var doc = new PdfDocument())
             {
                 doc.Info.Title = "FGF-NHQ-FPID-2A";
                 doc.Info.Author = "PNP Mugshot Tool";
 
-                DrawPage1(doc, person);
-                DrawPage2(doc, person, arrest);
+                DrawPage1(doc, formData);
+                DrawPage2(doc, formData);
 
                 doc.Save(outputPath);
             }
         }
 
-        private static void DrawPage1(PdfDocument doc, PersonInfo p)
+        public static void Export(PersonInfo person, ArrestInfo arrest, string outputPath)
+        {
+            var formData = new FormData { Person = person, Arrest = arrest };
+            Export(formData, outputPath);
+        }
+
+        private static void DrawPage1(PdfDocument doc, FormData fd)
         {
             var page = doc.AddPage();
             page.Width = PageWidth;
             page.Height = PageHeight;
             var gfx = XGraphics.FromPdfPage(page);
 
+            DrawPage1Content(gfx, fd);
+        }
+
+        private static void DrawPage1Content(XGraphics gfx, FormData fd)
+        {
+            var p = fd.Person ?? new PersonInfo();
             double x = Margin;
             double y = Margin;
             double contentWidth = PageWidth - 2 * Margin;
 
-            // Header row: C1 | PNP Control Number | CLASSIFICATION boxes
             double c1W = 30;
             double classLabelW = 80;
             double classBoxW = 20;
@@ -59,23 +70,14 @@ namespace PNP_Mugshot.Services
             double cx = x + c1W + ctrlW;
             DrawCell(gfx, cx, y, classLabelW, CellHeight + 4, "CLASSIFICATION", LabelFont, XStringFormats.CenterRight);
             cx += classLabelW;
-            for (int i = 1; i <= 5; i++)
+            string[] classBoxes = { p.ClassBox1, p.ClassBox2, p.ClassBox3, p.ClassBox4, p.ClassBox5 };
+            for (int i = 0; i < 5; i++)
             {
-                string val = "";
-                switch (i)
-                {
-                    case 1: val = p.ClassBox1; break;
-                    case 2: val = p.ClassBox2; break;
-                    case 3: val = p.ClassBox3; break;
-                    case 4: val = p.ClassBox4; break;
-                    case 5: val = p.ClassBox5; break;
-                }
-                DrawCell(gfx, cx, y, classBoxW, CellHeight + 4, val ?? "", FieldFont, XStringFormats.Center);
+                DrawCell(gfx, cx, y, classBoxW, CellHeight + 4, classBoxes[i] ?? "", FieldFont, XStringFormats.Center);
                 cx += classBoxW;
             }
             y += CellHeight + 4;
 
-            // Name row
             double[] nameCols = { contentWidth * 0.30, contentWidth * 0.30, contentWidth * 0.20, contentWidth * 0.20 };
             string[] nameLabels = { "Last Name", "First Name", "Middle Name", "Nick Name" };
             string[] nameValues = { p.LastName, p.FirstName, p.MiddleName, p.NickName };
@@ -87,13 +89,11 @@ namespace PNP_Mugshot.Services
             }
             y += CellHeight;
 
-            // Bar Code Nr row
             double halfW = contentWidth / 2;
             DrawCell(gfx, x, y, halfW, CellHeight, "", FieldFont, XStringFormats.CenterLeft);
             DrawLabeledField(gfx, x + halfW, y, halfW, CellHeight, "Bar Code Nr", p.BarCodeNr);
             y += CellHeight;
 
-            // Address / DOB / Sex
             double addrW = contentWidth * 0.50;
             double dobW = contentWidth * 0.30;
             double sexW = contentWidth * 0.20;
@@ -103,14 +103,12 @@ namespace PNP_Mugshot.Services
             DrawLabeledField(gfx, x + addrW + dobW, y, sexW, CellHeight, "Sex", p.Sex);
             y += CellHeight;
 
-            // Place of Birth / Citizenship / Occupation
             double thirdW = contentWidth / 3;
             DrawLabeledField(gfx, x, y, thirdW, CellHeight, "Place of Birth", p.PlaceOfBirth);
             DrawLabeledField(gfx, x + thirdW, y, thirdW, CellHeight, "Citizenship", p.Citizenship);
             DrawLabeledField(gfx, x + 2 * thirdW, y, thirdW, CellHeight, "Occupation", p.Occupation);
             y += CellHeight;
 
-            // Build / Blood Type / FPC / REF
             double quarterW = contentWidth / 4;
             DrawLabeledField(gfx, x, y, quarterW, CellHeight, "Build", p.Build);
             DrawLabeledField(gfx, x + quarterW, y, quarterW, CellHeight, "Blood Type", p.BloodType);
@@ -118,13 +116,13 @@ namespace PNP_Mugshot.Services
             DrawLabeledField(gfx, x + 3 * quarterW, y, quarterW, CellHeight, "REF", p.Ref);
             y += CellHeight;
 
-            // Mugshot area — 4 images in a horizontal row
             double imgW = 108;
             double imgH = 144;
             double labelH = 14;
             double mugshotAreaH = imgH + labelH + 16;
             gfx.DrawRectangle(BorderPen, x, y, contentWidth, mugshotAreaH);
 
+            byte[][] mugshotByteArrays = { fd.MugshotFrontBytes, fd.MugshotSideLeftBytes, fd.MugshotSideRightBytes, fd.MugshotWholeBodyBytes };
             string[] mugshotPaths = { p.MugshotFrontPath, p.MugshotSideLeftPath, p.MugshotSideRightPath, p.MugshotWholeBodyPath };
             string[] mugshotLabels = { "Front", "Side-Left", "Side-Right", "Whole Body" };
             double slotW = contentWidth / 4;
@@ -135,16 +133,25 @@ namespace PNP_Mugshot.Services
                 double imgX = slotX + (slotW - imgW) / 2;
                 double imgY = y + 4;
 
-                if (!string.IsNullOrEmpty(mugshotPaths[i]) && File.Exists(mugshotPaths[i]))
+                bool drawn = false;
+
+                if (mugshotByteArrays[i] != null && mugshotByteArrays[i].Length > 0)
+                {
+                    drawn = TryDrawImageFromBytes(gfx, mugshotByteArrays[i], imgX, imgY, imgW, imgH);
+                }
+
+                if (!drawn && !string.IsNullOrEmpty(mugshotPaths[i]) && File.Exists(mugshotPaths[i]))
                 {
                     try
                     {
                         using (var img = XImage.FromFile(mugshotPaths[i]))
                             gfx.DrawImage(img, imgX, imgY, imgW, imgH);
+                        drawn = true;
                     }
                     catch { }
                 }
-                else
+
+                if (!drawn)
                 {
                     var dashPen = new XPen(XColors.Gray, 0.5) { DashStyle = XDashStyle.Dash };
                     gfx.DrawRectangle(dashPen, imgX, imgY, imgW, imgH);
@@ -155,12 +162,10 @@ namespace PNP_Mugshot.Services
             }
             y += mugshotAreaH;
 
-            // Separator line
             y += 8;
             gfx.DrawLine(new XPen(XColors.Black, 2), x, y, x + contentWidth, y);
             y += 4;
 
-            // Bottom stub
             DrawLabeledField(gfx, x, y, thirdW, CellHeight, "Police Station", p.PoliceStation);
             DrawLabeledField(gfx, x + thirdW, y, thirdW, CellHeight, "Arrest Nr.", p.ArrestNr);
             DrawLabeledField(gfx, x + 2 * thirdW, y, thirdW, CellHeight, "Barcode Number", p.BarcodeNumber);
@@ -178,23 +183,28 @@ namespace PNP_Mugshot.Services
             DrawLabeledField(gfx, x + 2 * thirdW, y, thirdW, CellHeight, "Citizenship", p.Citizenship);
         }
 
-        private static void DrawPage2(PdfDocument doc, PersonInfo p, ArrestInfo a)
+        private static void DrawPage2(PdfDocument doc, FormData fd)
         {
             var page = doc.AddPage();
             page.Width = PageWidth;
             page.Height = PageHeight;
             var gfx = XGraphics.FromPdfPage(page);
 
+            DrawPage2Content(gfx, fd);
+        }
+
+        private static void DrawPage2Content(XGraphics gfx, FormData fd)
+        {
+            var p = fd.Person ?? new PersonInfo();
+            var a = fd.Arrest;
             double x = Margin;
             double y = Margin;
             double contentWidth = PageWidth - 2 * Margin;
 
-            // Header
             gfx.DrawString(Constants.Form.Page2Title, HeaderFont, XBrushes.Black, x, y + 12);
             gfx.DrawString(Constants.Form.Page2Revised, SmallFont, XBrushes.Black, x, y + 24);
             gfx.DrawString(Constants.Form.Page2Important, SmallFont, XBrushes.Black, x, y + 36);
 
-            double centerX = x + contentWidth / 2;
             string[] headerLines = {
                 Constants.Form.RepublicHeader,
                 Constants.Form.NpcHeader,
@@ -212,17 +222,14 @@ namespace PNP_Mugshot.Services
             }
             y += 76;
 
-            // PNP Control Nr / Date Taken row
             double halfW = contentWidth / 2;
             DrawLabeledField(gfx, x, y, halfW, CellHeight, "PNP Control Nr.", a?.PnpControlNr);
             DrawLabeledField(gfx, x + halfW, y, halfW, CellHeight, "Date Taken",
                 a?.DateTaken?.ToString("MM/dd/yyyy") ?? "");
             y += CellHeight;
 
-            // Two-column body
             double colW = contentWidth / 2;
 
-            // Left column
             string[][] leftRows = {
                 new[] { "Region", a?.Region },
                 new[] { "Province", a?.Province },
@@ -243,7 +250,6 @@ namespace PNP_Mugshot.Services
                 ly += CellHeight;
             }
 
-            // Right column header
             gfx.DrawRectangle(BorderPen, XBrushes.WhiteSmoke, x + colW, y, colW, HeaderHeight);
             gfx.DrawString("APPREHENSION DATA", HeaderFont, XBrushes.Black,
                 new XRect(x + colW, y, colW, HeaderHeight), XStringFormats.Center);
@@ -265,8 +271,12 @@ namespace PNP_Mugshot.Services
                 ry += CellHeight;
             }
 
-            // Photo in right column
-            if (!string.IsNullOrEmpty(a?.PassportPhotoPath) && File.Exists(a.PassportPhotoPath))
+            bool photoDrawn = false;
+            if (fd.PassportPhotoBytes != null && fd.PassportPhotoBytes.Length > 0)
+            {
+                photoDrawn = TryDrawImageFromBytes(gfx, fd.PassportPhotoBytes, x + contentWidth - 100, ry + 4, 80, 100);
+            }
+            if (!photoDrawn && !string.IsNullOrEmpty(a?.PassportPhotoPath) && File.Exists(a.PassportPhotoPath))
             {
                 try
                 {
@@ -278,14 +288,12 @@ namespace PNP_Mugshot.Services
 
             y = Math.Max(ly, ry) + 8;
 
-            // Large empty box
             double boxH = 120;
             gfx.DrawRectangle(BorderPen, x, y, contentWidth, boxH);
             gfx.DrawString("(Photos / Impressions Area)", SmallFont, XBrushes.LightGray,
                 new XRect(x, y, contentWidth, boxH), XStringFormats.Center);
             y += boxH + 8;
 
-            // Criminal History table
             gfx.DrawString("CRIMINAL HISTORY", HeaderFont, XBrushes.Black, x, y + 10);
             y += 16;
 
@@ -299,7 +307,6 @@ namespace PNP_Mugshot.Services
             double labelColW = 100;
             double dataColW = (contentWidth - labelColW) / 3;
 
-            // Column headers
             double hx = x;
             foreach (var h in colHeaders)
             {
@@ -328,9 +335,26 @@ namespace PNP_Mugshot.Services
                 y += CellHeight;
             }
 
-            // Remarks
             y += 4;
             DrawLabeledField(gfx, x, y, contentWidth, CellHeight, "Remarks", a?.Remarks);
+        }
+
+        private static bool TryDrawImageFromBytes(XGraphics gfx, byte[] bytes, double x, double y, double w, double h)
+        {
+            if (bytes == null || bytes.Length == 0) return false;
+            try
+            {
+                using (var ms = new MemoryStream(bytes))
+                using (var img = XImage.FromStream(ms))
+                {
+                    gfx.DrawImage(img, x, y, w, h);
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static string GetHistoryValue(CriminalHistoryEntry e, int rowIndex)
@@ -358,15 +382,27 @@ namespace PNP_Mugshot.Services
             double labelW = Math.Min(w * 0.4, 80);
             gfx.DrawString(label ?? "", LabelFont, XBrushes.Black,
                 new XRect(x + 2, y, labelW, h), XStringFormats.CenterLeft);
-            gfx.DrawString(value ?? "", FieldFont, XBrushes.Black,
-                new XRect(x + labelW + 2, y, w - labelW - 4, h), XStringFormats.CenterLeft);
+
+            var valueRect = new XRect(x + labelW + 2, y, w - labelW - 4, h);
+            DrawClippedText(gfx, value ?? "", FieldFont, XBrushes.Black, valueRect);
         }
 
         private static void DrawCell(XGraphics gfx, double x, double y,
             double w, double h, string text, XFont font, XStringFormat format)
         {
             gfx.DrawRectangle(BorderPen, x, y, w, h);
-            gfx.DrawString(text ?? "", font, XBrushes.Black, new XRect(x + 2, y, w - 4, h), format);
+            var rect = new XRect(x + 2, y, w - 4, h);
+            DrawClippedText(gfx, text ?? "", font, XBrushes.Black, rect);
+        }
+
+        private static void DrawClippedText(XGraphics gfx, string text, XFont font, XBrush brush, XRect rect)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+
+            var state = gfx.Save();
+            gfx.IntersectClip(rect);
+            gfx.DrawString(text, font, brush, rect, XStringFormats.CenterLeft);
+            gfx.Restore(state);
         }
     }
 }

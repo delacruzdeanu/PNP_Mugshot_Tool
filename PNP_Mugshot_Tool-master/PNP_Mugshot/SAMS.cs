@@ -68,8 +68,7 @@ namespace PNP_Mugshot
                 Dock = DockStyle.Fill
             };
 
-            _personalInfoPanel.ExportPdfRequested += OnExportPdfRequested;
-            _personalInfoPanel.ExportDocxRequested += OnExportDocxRequested;
+            _personalInfoPanel.ExportRequested += OnExportRequested;
             _personalInfoPanel.PrintRequested += OnPrintRequested;
 
             panelPersonalInfo.Controls.Add(_personalInfoPanel);
@@ -82,8 +81,7 @@ namespace PNP_Mugshot
                 Dock = DockStyle.Fill
             };
 
-            _arrestDetailsPanel.ExportPdfRequested += OnExportPdfRequested;
-            _arrestDetailsPanel.ExportDocxRequested += OnExportDocxRequested;
+            _arrestDetailsPanel.ExportRequested += OnExportRequested;
             _arrestDetailsPanel.PrintRequested += OnPrintRequested;
 
             panelArrestDetails.Controls.Clear();
@@ -452,10 +450,15 @@ namespace PNP_Mugshot
 
         // ===================== Export / Print =====================
 
-        private void OnExportPdfRequested(object sender, EventArgs e)
+        private void OnExportRequested(object sender, EventArgs e)
         {
+            if (!_personalInfoPanel.IsSaved)
+            {
+                _personalInfoPanel.ShowToast("Please save the form first before exporting.", true);
+                return;
+            }
+
             var personInfo = _personalInfoPanel.GetPersonInfo();
-            var arrestInfo = _arrestDetailsPanel.GetArrestInfo();
 
             var errors = Services.FormValidator.Validate(personInfo);
             if (errors.Count > 0)
@@ -466,59 +469,14 @@ namespace PNP_Mugshot
             }
             _personalInfoPanel.ClearHighlights();
 
-            using (var sfd = new SaveFileDialog())
-            {
-                sfd.Filter = Constants.Form.PdfFilter;
-                sfd.FileName = BuildExportFilename(personInfo, ".pdf");
-                if (sfd.ShowDialog() == DialogResult.OK)
-                {
-                    try
-                    {
-                        Services.PdfExporter.Export(personInfo, arrestInfo, sfd.FileName);
-                        MessageBox.Show("PDF saved to:\n" + sfd.FileName, "Export Complete",
-                            MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("PDF export failed: " + ex.Message, "Export Error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                }
-            }
-        }
-
-        private void OnExportDocxRequested(object sender, EventArgs e)
-        {
-            var personInfo = _personalInfoPanel.GetPersonInfo();
             var arrestInfo = _arrestDetailsPanel.GetArrestInfo();
+            var passportPhotoBytes = _arrestDetailsPanel.GetPassportPhotoBytes();
 
-            var errors = Services.FormValidator.Validate(personInfo);
-            if (errors.Count > 0)
-            {
-                _personalInfoPanel.HighlightFields(GetFieldNames(errors));
-                _personalInfoPanel.ShowToast("Please fill required fields before exporting.", true);
-                return;
-            }
-            _personalInfoPanel.ClearHighlights();
+            var formData = _personalInfoPanel.GetFormData(arrestInfo, passportPhotoBytes);
 
-            using (var sfd = new SaveFileDialog())
+            using (var previewForm = new ExportPreviewForm(formData))
             {
-                sfd.Filter = Constants.Form.DocxFilter;
-                sfd.FileName = BuildExportFilename(personInfo, ".docx");
-                if (sfd.ShowDialog() == DialogResult.OK)
-                {
-                    try
-                    {
-                        Services.DocxExporter.Export(personInfo, arrestInfo, sfd.FileName);
-                        MessageBox.Show("DOCX saved to:\n" + sfd.FileName, "Export Complete",
-                            MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("DOCX export failed: " + ex.Message, "Export Error",
-                            MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                }
+                previewForm.ShowDialog(this);
             }
         }
 
@@ -545,13 +503,6 @@ namespace PNP_Mugshot
                 MessageBox.Show("Print failed: " + ex.Message, "Print Error",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        private static string BuildExportFilename(PersonInfo info, string extension)
-        {
-            string name = ((info.LastName ?? "") + "_" + (info.FirstName ?? "")).Trim('_');
-            if (string.IsNullOrEmpty(name)) name = "FGF_Form";
-            return name + extension;
         }
 
         private static IEnumerable<string> GetFieldNames(List<Services.ValidationError> errors)

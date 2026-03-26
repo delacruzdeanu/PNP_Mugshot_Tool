@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Windows.Forms;
 using PNP_Mugshot.Models;
 using PNP_Mugshot.Services;
@@ -17,14 +19,42 @@ namespace PNP_Mugshot.UI
         private Timer _toastTimer;
         private string _storagePath;
 
-        public event EventHandler ExportPdfRequested;
-        public event EventHandler ExportDocxRequested;
+        private bool _isSaved;
+        private Button _btnExport;
+        private ToolTip _exportTooltip;
+        private FormData _lastSavedFormData;
+
+        public event EventHandler ExportRequested;
         public event EventHandler PrintRequested;
 
         private static readonly Font LabelFont = new Font(Constants.Form.FontFamily, Constants.Form.LabelFontSize, FontStyle.Bold);
         private static readonly Font FieldFont = new Font(Constants.Form.FontFamily, Constants.Form.FieldFontSize);
         private static readonly Font HeaderFont = new Font(Constants.Form.FontFamily, Constants.Form.HeaderFontSize, FontStyle.Bold);
         private static readonly Font TitleFont = new Font(Constants.Form.FontFamily, Constants.Form.TitleFontSize, FontStyle.Bold);
+
+        private static readonly Dictionary<string, int> FieldMaxLengths = new Dictionary<string, int>
+        {
+            { "PnpControlNumber", Constants.FieldLimits.CodeField },
+            { "ClassBox1", 1 }, { "ClassBox2", 1 }, { "ClassBox3", 1 }, { "ClassBox4", 1 }, { "ClassBox5", 1 },
+            { "LastName", Constants.FieldLimits.NameField },
+            { "FirstName", Constants.FieldLimits.NameField },
+            { "MiddleName", Constants.FieldLimits.NameField },
+            { "NickName", Constants.FieldLimits.NameField },
+            { "BarCodeNr", Constants.FieldLimits.CodeField },
+            { "Address", Constants.FieldLimits.AddressField },
+            { "DateOfBirth", Constants.FieldLimits.DateField },
+            { "Sex", 10 },
+            { "PlaceOfBirth", Constants.FieldLimits.GeneralField },
+            { "Citizenship", Constants.FieldLimits.GeneralField },
+            { "Occupation", Constants.FieldLimits.GeneralField },
+            { "Build", Constants.FieldLimits.GeneralField },
+            { "BloodType", 10 },
+            { "Fpc", Constants.FieldLimits.CodeField },
+            { "Ref", Constants.FieldLimits.CodeField },
+            { "PoliceStation", Constants.FieldLimits.GeneralField },
+            { "ArrestNr", Constants.FieldLimits.CodeField },
+            { "BarcodeNumber", Constants.FieldLimits.CodeField }
+        };
 
         public PersonalInfoPanel(StorageService storageService, string storagePath)
         {
@@ -43,6 +73,8 @@ namespace PNP_Mugshot.UI
                 _toastTimer.Stop();
             };
 
+            _exportTooltip = new ToolTip();
+
             BuildLayout();
         }
 
@@ -51,6 +83,10 @@ namespace PNP_Mugshot.UI
             get => _storagePath;
             set => _storagePath = value;
         }
+
+        public bool IsSaved => _isSaved;
+
+        public FormData LastSavedFormData => _lastSavedFormData;
 
         public PersonInfo GetPersonInfo()
         {
@@ -84,6 +120,21 @@ namespace PNP_Mugshot.UI
                 MugshotSideLeftPath = GetMugshotPath(ShotType.SideLeft),
                 MugshotSideRightPath = GetMugshotPath(ShotType.SideRight),
                 MugshotWholeBodyPath = GetMugshotPath(ShotType.WholeBody)
+            };
+        }
+
+        public FormData GetFormData(ArrestInfo arrest, byte[] passportPhotoBytes)
+        {
+            var personInfo = GetPersonInfo();
+            return new FormData
+            {
+                Person = personInfo,
+                Arrest = arrest,
+                MugshotFrontBytes = GetMugshotBytes(ShotType.Front),
+                MugshotSideLeftBytes = GetMugshotBytes(ShotType.SideLeft),
+                MugshotSideRightBytes = GetMugshotBytes(ShotType.SideRight),
+                MugshotWholeBodyBytes = GetMugshotBytes(ShotType.WholeBody),
+                PassportPhotoBytes = passportPhotoBytes
             };
         }
 
@@ -459,6 +510,13 @@ namespace PNP_Mugshot.UI
             pb.Image = image != null ? (Bitmap)image.Clone() : null;
             pb.ImageLocation = null;
             pb.Invalidate();
+            InvalidateSavedState();
+        }
+
+        private byte[] GetMugshotBytes(ShotType type)
+        {
+            if (!_mugshotBoxes.ContainsKey(type)) return null;
+            return ImageToBytes(_mugshotBoxes[type].Image);
         }
 
         private string GetMugshotPath(ShotType type)
@@ -515,6 +573,7 @@ namespace PNP_Mugshot.UI
                         pb.Image = Image.FromFile(ofd.FileName);
                         pb.ImageLocation = ofd.FileName;
                         pb.Invalidate();
+                        InvalidateSavedState();
                     }
                     catch (Exception ex)
                     {
@@ -604,8 +663,12 @@ namespace PNP_Mugshot.UI
 
             panel.Controls.Add(MakeButton("SAVE", Color.ForestGreen, BtnSave_Click));
             panel.Controls.Add(MakeButton("CLEAR", Color.Gray, BtnClear_Click));
-            panel.Controls.Add(MakeButton("EXPORT PDF", Constants.Form.ButtonBackground, (s, e) => ExportPdfRequested?.Invoke(this, EventArgs.Empty)));
-            panel.Controls.Add(MakeButton("EXPORT DOCX", Constants.Form.ButtonBackground, (s, e) => ExportDocxRequested?.Invoke(this, EventArgs.Empty)));
+
+            _btnExport = MakeButton("EXPORT", Constants.Form.ButtonBackground, BtnExport_Click);
+            _btnExport.Enabled = false;
+            _exportTooltip.SetToolTip(_btnExport, Constants.ExportDisabledTooltip);
+            panel.Controls.Add(_btnExport);
+
             panel.Controls.Add(MakeButton("PRINT", Constants.Form.ButtonBackground, (s, e) => PrintRequested?.Invoke(this, EventArgs.Empty)));
 
             return panel;
@@ -658,13 +721,24 @@ namespace PNP_Mugshot.UI
 
         private TextBox MakeField(string key)
         {
+            int maxLen = FieldMaxLengths.ContainsKey(key) ? FieldMaxLengths[key] : Constants.FieldLimits.GeneralField;
+
             var txt = new TextBox
             {
                 Dock = DockStyle.Fill,
                 Font = FieldFont,
                 BorderStyle = BorderStyle.None,
-                BackColor = Constants.Form.FieldBackground
+                BackColor = Constants.Form.FieldBackground,
+                MaxLength = maxLen
             };
+
+            var fieldTooltip = new ToolTip();
+            txt.TextChanged += (s, e) =>
+            {
+                InvalidateSavedState();
+                fieldTooltip.SetToolTip(txt, txt.Text);
+            };
+
             _fields[key] = txt;
             return txt;
         }
@@ -680,8 +754,21 @@ namespace PNP_Mugshot.UI
                 BorderStyle = BorderStyle.None,
                 BackColor = Constants.Form.FieldBackground
             };
+            txt.TextChanged += (s, e) => InvalidateSavedState();
             _fields[key] = txt;
             return txt;
+        }
+
+        private void InvalidateSavedState()
+        {
+            if (!_isSaved) return;
+            _isSaved = false;
+            _lastSavedFormData = null;
+            if (_btnExport != null)
+            {
+                _btnExport.Enabled = false;
+                _exportTooltip.SetToolTip(_btnExport, Constants.ExportDisabledTooltip);
+            }
         }
 
         private void BtnSave_Click(object sender, EventArgs e)
@@ -698,12 +785,26 @@ namespace PNP_Mugshot.UI
             {
                 _storageService.EnsureBaseDirectoryExists(_storagePath);
                 string savedFolder = _storageService.SavePersonalInfo(personInfo, null, _storagePath);
+
+                _isSaved = true;
+                if (_btnExport != null)
+                {
+                    _btnExport.Enabled = true;
+                    _exportTooltip.SetToolTip(_btnExport, "");
+                }
+
                 ShowToast("Saved to: " + savedFolder, false);
             }
             catch (Exception ex)
             {
                 ShowToast("Save failed: " + ex.Message, true);
             }
+        }
+
+        private void BtnExport_Click(object sender, EventArgs e)
+        {
+            if (!_isSaved) return;
+            ExportRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void BtnClear_Click(object sender, EventArgs e)
@@ -719,6 +820,14 @@ namespace PNP_Mugshot.UI
                 kvpMug.Value.Image = null;
                 kvpMug.Value.ImageLocation = null;
                 kvpMug.Value.Invalidate();
+            }
+
+            _isSaved = false;
+            _lastSavedFormData = null;
+            if (_btnExport != null)
+            {
+                _btnExport.Enabled = false;
+                _exportTooltip.SetToolTip(_btnExport, Constants.ExportDisabledTooltip);
             }
 
             ShowToast("All fields cleared.", false);
@@ -755,12 +864,23 @@ namespace PNP_Mugshot.UI
             _toastTimer.Start();
         }
 
+        internal static byte[] ImageToBytes(Image image)
+        {
+            if (image == null) return null;
+            using (var ms = new MemoryStream())
+            {
+                image.Save(ms, ImageFormat.Png);
+                return ms.ToArray();
+            }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
                 _toastTimer?.Stop();
                 _toastTimer?.Dispose();
+                _exportTooltip?.Dispose();
                 foreach (var kvp in _mugshotBoxes)
                     kvp.Value.Image?.Dispose();
             }
