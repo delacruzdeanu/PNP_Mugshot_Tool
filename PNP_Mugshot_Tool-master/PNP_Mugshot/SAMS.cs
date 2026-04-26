@@ -217,6 +217,7 @@ namespace PNP_Mugshot
             {
                 _session.ClearImage(_currentShotType);
                 UpdatePlaceholderDisplay(_currentShotType);
+                SyncMugshotToPersonalInfo(_currentShotType);
                 HighlightActiveBox();
             }
         }
@@ -230,6 +231,7 @@ namespace PNP_Mugshot
             var rotated = ImageUtils.Rotate90(current);
             _session.SetImage(_currentShotType, rotated);
             UpdatePlaceholderDisplay(_currentShotType);
+            SyncMugshotToPersonalInfo(_currentShotType);
         }
 
         private void AssignCaptureToSlot(ShotType slot, Bitmap image)
@@ -277,11 +279,13 @@ namespace PNP_Mugshot
                 {
                     _session.SetImage(shotType, editor.ResultImage);
                     UpdatePlaceholderDisplay(shotType);
+                    SyncMugshotToPersonalInfo(shotType);
                 }
                 else if (result == DialogResult.Retry)
                 {
                     _session.ClearImage(shotType);
                     UpdatePlaceholderDisplay(shotType);
+                    SyncMugshotToPersonalInfo(shotType);
                     SetCurrentShotType(shotType);
                     HighlightActiveBox();
                 }
@@ -348,7 +352,10 @@ namespace PNP_Mugshot
             txtSuspectFileName.Text = string.Empty;
 
             foreach (var kvp in _placeholderMap)
+            {
                 UpdatePlaceholderDisplay(kvp.Key);
+                SyncMugshotToPersonalInfo(kvp.Key);
+            }
 
             SetCurrentShotType(ShotType.Front);
             HighlightActiveBox();
@@ -387,6 +394,11 @@ namespace PNP_Mugshot
 
             pb.Image?.Dispose();
             pb.Image = image != null ? (Bitmap)image.Clone() : null;
+        }
+
+        private void SyncMugshotToPersonalInfo(ShotType type)
+        {
+            _personalInfoPanel?.SetMugshotImage(type, _session.GetImage(type));
         }
 
         private void HighlightActiveBox()

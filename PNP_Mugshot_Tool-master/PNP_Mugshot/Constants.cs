@@ -67,6 +67,32 @@ namespace PNP_Mugshot
             public const int RemarksField = 500;
         }
 
+        public static class FieldOptions
+        {
+            public static readonly string[] Sex = { "Male", "Female" };
+
+            public static readonly string[] BloodTypes =
+            {
+                "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"
+            };
+
+            public static readonly string[] Citizenship =
+            {
+                "Filipino",
+                "American",
+                "Chinese",
+                "Japanese",
+                "Korean",
+                "Indian",
+                "Indonesian",
+                "Malaysian",
+                "Singaporean",
+                "Thai",
+                "Vietnamese",
+                "Other"
+            };
+        }
+
         public const string ExportDisabledTooltip = "Please save the form first before exporting.";
 
         public static class Form

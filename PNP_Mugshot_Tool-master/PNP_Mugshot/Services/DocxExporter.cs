@@ -17,6 +17,10 @@ namespace PNP_Mugshot.Services
         private const string FontSizeField = "18";
         private const string FontSizeHeader = "20";
         private const string FontSizeTitle = "24";
+        private const int MinimumFontSize = 10;
+        private const int FontSizeStep = 2;
+        private const double DxaPerPoint = 20d;
+        private const double AverageCharacterWidthFactor = 0.55d;
 
         public static void Export(FormData formData, string outputPath)
         {
@@ -263,10 +267,11 @@ namespace PNP_Mugshot.Services
             if (tc == null) return;
 
             tc.RemoveAllChildren<Paragraph>();
+            string fittedFontSize = FitFontSizeToCell(text, fontSize, GetCellWidth(tc));
             var run = new Run();
             var rp = new RunProperties(
                 new RunFonts { Ascii = FontName, HighAnsi = FontName },
-                new FontSize { Val = fontSize }
+                new FontSize { Val = fittedFontSize }
             );
             if (bold) rp.Append(new Bold());
             run.Append(rp);
@@ -283,16 +288,55 @@ namespace PNP_Mugshot.Services
 
             tc.RemoveAllChildren<Paragraph>();
             var lines = (text ?? "").Split('\n');
+            string fittedFontSize = FitFontSizeToCell(text, fontSize, GetCellWidth(tc));
             foreach (var line in lines)
             {
                 var run = new Run();
                 run.Append(new RunProperties(
                     new RunFonts { Ascii = FontName, HighAnsi = FontName },
-                    new FontSize { Val = fontSize }
+                    new FontSize { Val = fittedFontSize }
                 ));
                 run.Append(new Text(line) { Space = SpaceProcessingModeValues.Preserve });
                 tc.Append(new Paragraph(run));
             }
+        }
+
+        private static string FitFontSizeToCell(string text, string requestedFontSize, int cellWidthDxa)
+        {
+            if (string.IsNullOrEmpty(text) || cellWidthDxa <= 0)
+                return requestedFontSize;
+
+            int fontSize = ParseFontSize(requestedFontSize);
+            while (fontSize > MinimumFontSize && EstimatedLineCount(text, cellWidthDxa, fontSize) > 1)
+                fontSize -= FontSizeStep;
+
+            return Math.Max(fontSize, MinimumFontSize).ToString();
+        }
+
+        private static int EstimatedLineCount(string text, int cellWidthDxa, int halfPointFontSize)
+        {
+            double cellWidthPoints = cellWidthDxa / DxaPerPoint;
+            double fontPoints = halfPointFontSize / 2d;
+            double averageCharacterWidth = Math.Max(1d, fontPoints * AverageCharacterWidthFactor);
+            int charactersPerLine = Math.Max(1, (int)(cellWidthPoints / averageCharacterWidth));
+            return (int)Math.Ceiling((text ?? "").Length / (double)charactersPerLine);
+        }
+
+        private static int ParseFontSize(string fontSize)
+        {
+            if (int.TryParse(fontSize, out int result))
+                return result;
+
+            return int.Parse(FontSizeField);
+        }
+
+        private static int GetCellWidth(TableCell cell)
+        {
+            var cellWidth = cell?.GetFirstChild<TableCellProperties>()?.GetFirstChild<TableCellWidth>()?.Width;
+            if (cellWidth != null && int.TryParse(cellWidth, out int width))
+                return width;
+
+            return 0;
         }
 
         private static TableRow GetRow(Table table, int index)

@@ -15,6 +15,8 @@ namespace PNP_Mugshot.Services
         private const double Margin = 36;
         private const double CellHeight = 20;
         private const double HeaderHeight = 16;
+        private const double MinimumFieldFontSize = 3.5;
+        private const double FontSizeStep = 0.25;
 
         private static readonly XFont TitleFont = new XFont("Arial", 12, XFontStyle.Bold);
         private static readonly XFont HeaderFont = new XFont("Arial", 10, XFontStyle.Bold);
@@ -373,7 +375,8 @@ namespace PNP_Mugshot.Services
                         ms.Position = 0;
                         using (var xImg = XImage.FromStream(ms))
                         {
-                            gfx.DrawImage(xImg, 0, 0, pageWidth, pageHeight);
+                            var watermarkRect = GetAspectFitRect(xImg.PixelWidth, xImg.PixelHeight, pageWidth, pageHeight);
+                            gfx.DrawImage(xImg, watermarkRect.X, watermarkRect.Y, watermarkRect.Width, watermarkRect.Height);
                         }
                     }
                 }
@@ -382,6 +385,20 @@ namespace PNP_Mugshot.Services
             {
                 System.Diagnostics.Debug.WriteLine("[PdfExporter] Watermark failed: " + ex.Message);
             }
+        }
+
+        private static XRect GetAspectFitRect(double imageWidth, double imageHeight, double containerWidth, double containerHeight)
+        {
+            if (imageWidth <= 0 || imageHeight <= 0)
+                return new XRect(0, 0, containerWidth, containerHeight);
+
+            double scale = Math.Min(containerWidth / imageWidth, containerHeight / imageHeight);
+            double width = imageWidth * scale;
+            double height = imageHeight * scale;
+            double x = (containerWidth - width) / 2;
+            double y = (containerHeight - height) / 2;
+
+            return new XRect(x, y, width, height);
         }
 
         private static bool TryDrawImageFromBytes(XGraphics gfx, byte[] bytes, double x, double y, double w, double h)
@@ -444,10 +461,32 @@ namespace PNP_Mugshot.Services
         {
             if (string.IsNullOrEmpty(text)) return;
 
+            var fittedFont = FitFontToRect(gfx, text, font, rect);
             var state = gfx.Save();
             gfx.IntersectClip(rect);
-            gfx.DrawString(text, font, brush, rect, XStringFormats.CenterLeft);
+            gfx.DrawString(text, fittedFont, brush, rect, XStringFormats.CenterLeft);
             gfx.Restore(state);
+        }
+
+        private static XFont FitFontToRect(XGraphics gfx, string text, XFont baseFont, XRect rect)
+        {
+            double fontSize = baseFont.Size;
+            while (fontSize > MinimumFieldFontSize)
+            {
+                var candidate = CreateFont(baseFont, fontSize);
+                var measured = gfx.MeasureString(text, candidate);
+                if (measured.Width <= rect.Width && measured.Height <= rect.Height)
+                    return candidate;
+
+                fontSize -= FontSizeStep;
+            }
+
+            return CreateFont(baseFont, MinimumFieldFontSize);
+        }
+
+        private static XFont CreateFont(XFont baseFont, double size)
+        {
+            return new XFont(baseFont.Name, size, baseFont.Style);
         }
     }
 }

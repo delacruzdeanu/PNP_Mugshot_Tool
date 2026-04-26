@@ -176,14 +176,13 @@ namespace PNP_Mugshot.UI
         {
             foreach (var kvp in _fields)
             {
-                if (kvp.Value is TextBox tb)
-                    tb.BackColor = Constants.Form.FieldBackground;
+                SetFieldBackColor(kvp.Value, Constants.Form.FieldBackground);
             }
 
             foreach (var name in fieldNames)
             {
-                if (_fields.ContainsKey(name) && _fields[name] is TextBox tb)
-                    tb.BackColor = Color.FromArgb(255, 220, 220);
+                if (_fields.ContainsKey(name))
+                    SetFieldBackColor(_fields[name], Color.FromArgb(255, 220, 220));
             }
         }
 
@@ -191,8 +190,7 @@ namespace PNP_Mugshot.UI
         {
             foreach (var kvp in _fields)
             {
-                if (kvp.Value is TextBox tb)
-                    tb.BackColor = Constants.Form.FieldBackground;
+                SetFieldBackColor(kvp.Value, Constants.Form.FieldBackground);
             }
         }
 
@@ -373,7 +371,7 @@ namespace PNP_Mugshot.UI
             tlp.Controls.Add(MakeLabel("Date of Birth"), 2, 0);
             tlp.Controls.Add(MakeField("DateOfBirth"), 3, 0);
             tlp.Controls.Add(MakeLabel("Sex"), 4, 0);
-            tlp.Controls.Add(MakeField("Sex"), 5, 0);
+            tlp.Controls.Add(MakeDropdown("Sex", Constants.FieldOptions.Sex, false), 5, 0);
 
             return tlp;
         }
@@ -399,7 +397,7 @@ namespace PNP_Mugshot.UI
             tlp.Controls.Add(MakeLabel("Place of Birth"), 0, 0);
             tlp.Controls.Add(MakeField("PlaceOfBirth"), 1, 0);
             tlp.Controls.Add(MakeLabel("Citizenship"), 2, 0);
-            tlp.Controls.Add(MakeField("Citizenship"), 3, 0);
+            tlp.Controls.Add(MakeDropdown("Citizenship", Constants.FieldOptions.Citizenship, true), 3, 0);
             tlp.Controls.Add(MakeLabel("Occupation"), 4, 0);
             tlp.Controls.Add(MakeField("Occupation"), 5, 0);
 
@@ -429,7 +427,7 @@ namespace PNP_Mugshot.UI
             tlp.Controls.Add(MakeLabel("Build"), 0, 0);
             tlp.Controls.Add(MakeField("Build"), 1, 0);
             tlp.Controls.Add(MakeLabel("Blood Type"), 2, 0);
-            tlp.Controls.Add(MakeField("BloodType"), 3, 0);
+            tlp.Controls.Add(MakeDropdown("BloodType", Constants.FieldOptions.BloodTypes, false), 3, 0);
             tlp.Controls.Add(MakeLabel("FPC"), 4, 0);
             tlp.Controls.Add(MakeField("Fpc"), 5, 0);
             tlp.Controls.Add(MakeLabel("REF"), 6, 0);
@@ -743,6 +741,34 @@ namespace PNP_Mugshot.UI
             return txt;
         }
 
+        private ComboBox MakeDropdown(string key, string[] options, bool allowCustomText)
+        {
+            int maxLen = FieldMaxLengths.ContainsKey(key) ? FieldMaxLengths[key] : Constants.FieldLimits.GeneralField;
+
+            var cmb = new ComboBox
+            {
+                Dock = DockStyle.Fill,
+                Font = FieldFont,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Constants.Form.FieldBackground,
+                DropDownStyle = allowCustomText ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList,
+                MaxLength = maxLen
+            };
+            cmb.Items.AddRange(options);
+
+            var fieldTooltip = new ToolTip();
+            EventHandler fieldChanged = (s, e) =>
+            {
+                InvalidateSavedState();
+                fieldTooltip.SetToolTip(cmb, cmb.Text);
+            };
+            cmb.TextChanged += fieldChanged;
+            cmb.SelectedIndexChanged += fieldChanged;
+
+            _fields[key] = cmb;
+            return cmb;
+        }
+
         private TextBox MakeSmallBox(string key)
         {
             var txt = new TextBox
@@ -811,7 +837,7 @@ namespace PNP_Mugshot.UI
         {
             foreach (var kvp in _fields)
             {
-                if (kvp.Value is TextBox tb) tb.Text = string.Empty;
+                ClearFieldValue(kvp.Value);
             }
 
             foreach (var kvpMug in _mugshotBoxes)
@@ -837,6 +863,8 @@ namespace PNP_Mugshot.UI
         {
             if (_fields.ContainsKey(key) && _fields[key] is TextBox tb)
                 return tb.Text.Trim();
+            if (_fields.ContainsKey(key) && _fields[key] is ComboBox cmb)
+                return cmb.Text.Trim();
             return string.Empty;
         }
 
@@ -844,6 +872,37 @@ namespace PNP_Mugshot.UI
         {
             if (_fields.ContainsKey(key) && _fields[key] is TextBox tb)
                 tb.Text = value ?? string.Empty;
+            else if (_fields.ContainsKey(key) && _fields[key] is ComboBox cmb)
+                cmb.Text = value ?? string.Empty;
+        }
+
+        private static void ClearFieldValue(Control control)
+        {
+            if (control is TextBox tb)
+            {
+                tb.Text = string.Empty;
+                return;
+            }
+
+            if (control is ComboBox cmb)
+            {
+                cmb.SelectedIndex = -1;
+                cmb.Text = string.Empty;
+            }
+        }
+
+        private static void SetFieldBackColor(Control control, Color color)
+        {
+            if (control is TextBox tb)
+            {
+                tb.BackColor = color;
+                return;
+            }
+
+            if (control is ComboBox cmb)
+            {
+                cmb.BackColor = color;
+            }
         }
 
         private static DateTime? ParseDate(string text)
